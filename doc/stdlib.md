@@ -39,3 +39,13 @@ The **Koji Standard Library** provides a collection of built-in modules to help 
 
 -   [`system`](standard-library/system.md)  
     Read the command-line arguments and the environment, end the program with an exit code, run other programs, and know the operating system.
+
+## PQC
+
+- `pqc/bytes`: byte comparison and wiping helpers.
+- `pqc/encoding`: hexadecimal encoding and decoding.
+- `pqc/entropy`: system random bytes.
+- `pqc/sha3`: SHA-3-256 and SHA-3-512.
+- `pqc/shake`: SHAKE128 and SHAKE256.
+
+See [PQC](pqc.md).

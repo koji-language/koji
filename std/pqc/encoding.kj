@@ -1,0 +1,67 @@
+// Encoding for bytes used by the PQC modules: hexadecimal and a typed error.
+
+export type EncodingError = {
+    InvalidLength(length: int)
+    InvalidCharacter(character: char, at: int)
+}
+
+export function display(error: EncodingError): string {
+    return match (error) {
+        InvalidLength(length) => `hexadecimal text has an odd length ${length}`
+        InvalidCharacter(character, at) => `invalid hexadecimal character '${character}' at ${at}`
+    }
+}
+
+function hexDigit(character: char): Option[int] {
+    immut code = character.code()
+
+    if (code >= 48 and code <= 57) { return Some(code - 48) }
+
+    if (code >= 65 and code <= 70) { return Some(code - 55) }
+
+    if (code >= 97 and code <= 102) { return Some(code - 87) }
+
+    return None
+}
+
+// The bytes in lowercase hexadecimal.
+export function encodeHex(bytes: byte[]): string {
+    immut digits = '0123456789abcdef'
+    mut text = ''
+
+    for value in bytes {
+        immut number = int(value)
+        text = `${text}${digits[number >> 4]}${digits[number & 15]}`
+    }
+
+    return text
+}
+
+// The bytes of a hexadecimal text. It fails on an odd length or on a character outside 0-9 A-F a-f.
+export function decodeHex(text: string): Result[byte[], EncodingError] {
+    if (text.length() % 2 != 0) { return Err(InvalidLength(text.length())) }
+
+    mut bytes: byte[] = []
+    mut index = 0
+    mut high = 0
+    mut hasHigh = false
+
+    for character in text {
+        immut value = match (hexDigit(character)) {
+            Some(found) => found
+            None => return Err(InvalidCharacter(character, index))
+        }
+
+        if (hasHigh) {
+            bytes.push(byte(high * 16 + value))
+            hasHigh = false
+        } else {
+            high = value
+            hasHigh = true
+        }
+
+        index = index + 1
+    }
+
+    return Ok(bytes)
+}

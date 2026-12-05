@@ -1,0 +1,14 @@
+// SHAKE128 and SHAKE256 (FIPS 202), extendable-output functions over bytes. They are Keccak-p
+// [1600,24] with the suffix 0x1F and a rate of 168 or 136 bytes.
+
+import { sponge } from 'pqc/core'
+
+// The SHAKE128 output of `bytes`, `length` bytes long.
+export function shake128(bytes: byte[], length: int): byte[] {
+    return sponge(bytes, 168, 0x1F, length)
+}
+
+// The SHAKE256 output of `bytes`, `length` bytes long.
+export function shake256(bytes: byte[], length: int): byte[] {
+    return sponge(bytes, 136, 0x1F, length)
+}

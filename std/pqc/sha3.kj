@@ -1,0 +1,14 @@
+// SHA-3-256 and SHA-3-512 (FIPS 202), as hashes of bytes. They are Keccak-p[1600,24] with the
+// suffix 0x06 and a rate of 136 or 72 bytes.
+
+import { sponge } from 'pqc/core'
+
+// The SHA-3-256 digest of `bytes` (32 bytes).
+export function sha3_256(bytes: byte[]): byte[] {
+    return sponge(bytes, 136, 0x06, 32)
+}
+
+// The SHA-3-512 digest of `bytes` (64 bytes).
+export function sha3_512(bytes: byte[]): byte[] {
+    return sponge(bytes, 72, 0x06, 64)
+}

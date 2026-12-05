@@ -2,11 +2,12 @@
 // is on Linux (each system has one, with the same functions: koji:macoshost, koji:windowshost).
 // Compiled with the programs: no globals.
 
-import { Address, CInt, CSize, free } from 'koji:unsafe'
+import { Address, CInt, CSize, free, offset } from 'koji:unsafe'
 import { cString } from 'koji:core'
 import { posixArchitectureName, posixChangeMode, posixClock, posixCloseDirectory, posixDescriptor, posixOpenMode } from 'koji:posixhost'
 
 extern function readlink(path: Address, buffer: Address, size: CSize): int
+extern function getrandom(buffer: Address, length: CSize, flags: CInt): int
 
 export function openMode(kind: string): string {
     return posixOpenMode(kind)
@@ -64,4 +65,19 @@ export function executableInto(buffer: Address, size: int): int {
 // The name of the processor (uname: fields of 65 bytes).
 export function architectureName(): string {
     return posixArchitectureName(65)
+}
+
+// Fills `size` bytes of random from the system (getrandom).
+export function systemRandom(bytes: Address, size: int): boolean {
+    mut done = 0
+
+    while (done < size) {
+        immut got = getrandom(offset(bytes, done), size - done, 0)
+
+        if (got < 0) { return false }
+
+        done = done + got
+    }
+
+    return true
 }

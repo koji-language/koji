@@ -10,6 +10,7 @@ extern function koji_windows_closedir(directory: Address): CInt
 extern function koji_monotonic_nanoseconds(): int
 extern function GetSystemTimePreciseAsFileTime(time: Address)
 extern function GetModuleFileNameA(module: Address, buffer: Address, size: CInt): CInt
+extern function BCryptGenRandom(algorithm: Address, buffer: Address, size: CInt, flags: CInt): CInt from 'bcrypt'
 
 // The mode of fopen for 'r', 'w' or 'a': `b`, the bytes as they are (no line breaks of two
 // characters), `N`, not given to the programs this one runs.
@@ -72,4 +73,11 @@ export function executableInto(buffer: Address, size: int): int {
 // The name of the processor: no `uname`, and Windows of Koji is on x86-64.
 export function architectureName(): string {
     return 'x86_64'
+}
+
+// Fills `size` bytes of random from the system (BCryptGenRandom).
+export function systemRandom(bytes: Address, size: int): boolean {
+    immut useSystemPreferredRng = 2
+
+    return BCryptGenRandom(nullAddress(), bytes, size, useSystemPreferredRng) == 0
 }

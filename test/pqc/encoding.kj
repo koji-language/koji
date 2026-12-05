@@ -1,0 +1,30 @@
+import { encodeHex, decodeHex, display } from 'pqc/encoding'
+import { equal, wipe, concat } from 'pqc/bytes'
+
+test 'hex_round_trip' {
+    immut bytes = [byte(0), byte(1), byte(15), byte(16), byte(255)]
+    immut text = encodeHex(bytes)
+    assert(text == '00010f10ff')
+    match (decodeHex(text)) {
+        Ok(found) => assert(equal(found, bytes))
+        Err(error) => panic(`${error}`)
+    }
+}
+
+test 'hex_invalid' {
+    match (decodeHex('0')) {
+        Ok(_) => panic('expected error')
+        Err(error) => assert(display(error) == 'hexadecimal text has an odd length 1')
+    }
+    match (decodeHex('zz')) {
+        Ok(_) => panic('expected error')
+        Err(error) => assert(display(error) == "invalid hexadecimal character 'z' at 0")
+    }
+}
+
+test 'bytes_helpers' {
+    mut bytes = [byte(1), byte(2), byte(3)]
+    wipe(mut bytes)
+    assert(equal(bytes, [byte(0), byte(0), byte(0)]))
+    assert(equal(concat([byte(1)], [byte(2), byte(3)]), [byte(1), byte(2), byte(3)]))
+}
