@@ -20175,26 +20175,30 @@ string s92 = "e"
 string s93 = "E"
 string s94 = "expected a string"
 string s95 = "unterminated string"
-string s96 = "\n"
-string s97 = "\t"
-string s98 = "\r"
-string s99 = "invalid escape '\\u"
-string s100 = ".0"
-string s101 = "["
-string s102 = ","
-string s103 = "]"
-string s104 = "{"
-string s105 = ":"
-string s106 = "}"
-string s107 = "\""
-string s108 = "\\\""
-string s109 = "\\\\"
-string s110 = "\\n"
-string s111 = "\\r"
-string s112 = "\\t"
-string s113 = "\\u00"
-string s114 = "[1]"
-string s115 = "a+"
+string s96 = "unescaped control character in string"
+string s97 = "\""
+string s98 = "\\"
+string s99 = "/"
+string s100 = "\n"
+string s101 = "\t"
+string s102 = "\r"
+string s103 = "invalid escape '\\"
+string s104 = "invalid escape '\\u"
+string s105 = ".0"
+string s106 = "["
+string s107 = ","
+string s108 = "]"
+string s109 = "{"
+string s110 = ":"
+string s111 = "}"
+string s112 = "\\\""
+string s113 = "\\\\"
+string s114 = "\\n"
+string s115 = "\\r"
+string s116 = "\\t"
+string s117 = "\\u00"
+string s118 = "[1]"
+string s119 = "a+"
 record r0 JsonError
     Syntax (message: Str, line: Int, column: Int)
     NumberOutOfRange (text: Str, line: Int, column: Int)
@@ -20387,13 +20391,13 @@ function f0 main(): Void
   b0:
     call f1()
     call f2()
-    l0 = call f5(s114)
+    l0 = call f5(s118)
     l1 = RecordToStr l0
     l2 = record variant 2 (1)
     l3 = call f24(l2)
     l4 = StrConcat l1, s28
     l5 = StrConcat l4, l3
-    l6 = call f35(s115)
+    l6 = call f35(s119)
     l7 = RecordToStr l6
     l8 = StrConcat l5, s28
     l9 = StrConcat l8, l7
@@ -21767,71 +21771,95 @@ function f20 Parser.string(l0: Record(4)): Record(8)
     local l21: Int
     local l22: Int
     local l23: Record(8)
-    local l24: Bool
-    local l25: Str
-    local l26: Str
-    local l27: Int
-    local l28: Int
-    local l29: Int
-    local l30: Int
-    local l31: Record(5)
-    local l32: Record(5) // escaped
+    local l24: Int
+    local l25: Bool
+    local l26: Record(3)
+    local l27: Record(8)
+    local l28: Bool
+    local l29: Str
+    local l30: Str
+    local l31: Int
+    local l32: Int
     local l33: Int
     local l34: Int
     local l35: Record(5)
-    local l36: Int
-    local l37: Bool
-    local l38: Char
-    local l39: Bool
-    local l40: Str
-    local l41: Int
-    local l42: Bool
-    local l43: Char
-    local l44: Bool
-    local l45: Str
-    local l46: Int
-    local l47: Bool
-    local l48: Char
-    local l49: Bool
-    local l50: Str
-    local l51: Int
-    local l52: Bool
-    local l53: Char
-    local l54: Bool
-    local l55: Char
-    local l56: Str
-    local l57: Str
-    local l58: Int
-    local l59: Bool
-    local l60: Char
+    local l36: Record(5) // escaped
+    local l37: Int
+    local l38: Int
+    local l39: Record(5)
+    local l40: Int
+    local l41: Bool
+    local l42: Char
+    local l43: Bool
+    local l44: Str
+    local l45: Int
+    local l46: Bool
+    local l47: Char
+    local l48: Bool
+    local l49: Str
+    local l50: Int
+    local l51: Bool
+    local l52: Char
+    local l53: Bool
+    local l54: Str
+    local l55: Int
+    local l56: Bool
+    local l57: Char
+    local l58: Bool
+    local l59: Str
+    local l60: Int
     local l61: Bool
     local l62: Char
-    local l63: Str
+    local l63: Bool
     local l64: Str
     local l65: Int
     local l66: Bool
     local l67: Char
     local l68: Bool
-    local l69: Record(9)
-    local l70: Record(9)
-    local l71: Int
-    local l72: Bool
-    local l73: Record(3)
-    local l74: Record(8)
-    local l75: Char
+    local l69: Str
+    local l70: Int
+    local l71: Bool
+    local l72: Char
+    local l73: Bool
+    local l74: Char
+    local l75: Str
     local l76: Str
-    local l77: Str
-    local l78: Int
-    local l79: Bool
-    local l80: Char
-    local l81: Char // other
+    local l77: Int
+    local l78: Bool
+    local l79: Char
+    local l80: Bool
+    local l81: Char
     local l82: Str
     local l83: Str
     local l84: Int
     local l85: Bool
-    local l86: Record(3)
-    local l87: Record(8)
-    local l88: Record(8)
+    local l86: Char
+    local l87: Bool
+    local l88: Record(9)
+    local l89: Record(9)
+    local l90: Int
+    local l91: Bool
+    local l92: Record(3)
+    local l93: Record(8)
+    local l94: Char
+    local l95: Str
+    local l96: Str
+    local l97: Int
+    local l98: Bool
+    local l99: Char
+    local l100: Char // other
+    local l101: Str
+    local l102: Str
+    local l103: Str
+    local l104: Int
+    local l105: Int
+    local l106: Record(3)
+    local l107: Record(8)
+    local l108: Int
+    local l109: Bool
+    local l110: Record(3)
+    local l111: Record(8)
+    local l112: Record(8)
   b0:
     l1 = call f9(l0, '"')
     l2 = Not l1
@@ -21855,8 +21883,8 @@ function f20 Parser.string(l0: Record(4)): Record(8)
     l12 = IntCompare(Equal) l11, 0
     branch l12, b8, b7
   b5:
-    l88 = record variant 0 (l7)
-    return l88
+    l112 = record variant 0 (l7)
+    return l112
   b6:
     l19 = l8
     l20 = CharCompare(Equal) l19, '"'
@@ -21883,136 +21911,184 @@ function f20 Parser.string(l0: Record(4)): Record(8)
     l23 = record variant 0 (l7)
     return l23
   b12:
-    l24 = CharCompare(NotEqual) l19, '\\'
-    branch l24, b13, b14
+    l24 = CharCode l19
+    l25 = IntCompare(Less) l24, 32
+    branch l25, b13, b14
   b13:
-    l25 = CharToStr l19
-    l26 = StrConcat l7, l25
-    l7 = l26
-    l27 = l0.1
-    l28 = IntAdd l27, 1
-    l0.1 = l28
-    goto b3
+    l26 = call f7(l0, s96)
+    l27 = record variant 1 (l26)
+    return l27
   b14:
-    l29 = l0.1
-    l30 = IntAdd l29, 1
-    l0.1 = l30
-    l31 = call f8(l0)
-    l32 = l31
+    l28 = CharCompare(NotEqual) l19, '\\'
+    branch l28, b15, b16
+  b15:
+    l29 = CharToStr l19
+    l30 = StrConcat l7, l29
+    l7 = l30
+    l31 = l0.1
+    l32 = IntAdd l31, 1
+    l0.1 = l32
+    goto b3
+  b16:
     l33 = l0.1
     l34 = IntAdd l33, 1
     l0.1 = l34
-    l35 = l32
-    l36 = RecordTag l35
-    l37 = IntCompare(Equal) l36, 0
-    branch l37, b17, b16
-  b15:
-    goto b3
-  b16:
-    l41 = RecordTag l35
-    l42 = IntCompare(Equal) l41, 0
-    branch l42, b20, b19
+    l35 = call f8(l0)
+    l36 = l35
+    l37 = l0.1
+    l38 = IntAdd l37, 1
+    l0.1 = l38
+    l39 = l36
+    l40 = RecordTag l39
+    l41 = IntCompare(Equal) l40, 0
+    branch l41, b19, b18
   b17:
-    l38 = l35.0
-    l39 = CharCompare(Equal) l38, 'n'
-    branch l39, b18, b16
+    goto b3
   b18:
-    l40 = StrConcat l7, s96
-    l7 = l40
-    goto b15
+    l45 = RecordTag l39
+    l46 = IntCompare(Equal) l45, 0
+    branch l46, b22, b21
   b19:
-    l46 = RecordTag l35
-    l47 = IntCompare(Equal) l46, 0
-    branch l47, b23, b22
+    l42 = l39.0
+    l43 = CharCompare(Equal) l42, '"'
+    branch l43, b20, b18
   b20:
-    l43 = l35.0
-    l44 = CharCompare(Equal) l43, 't'
-    branch l44, b21, b19
+    l44 = StrConcat l7, s97
+    l7 = l44
+    goto b17
   b21:
-    l45 = StrConcat l7, s97
-    l7 = l45
-    goto b15
+    l50 = RecordTag l39
+    l51 = IntCompare(Equal) l50, 0
+    branch l51, b25, b24
   b22:
-    l51 = RecordTag l35
-    l52 = IntCompare(Equal) l51, 0
-    branch l52, b26, b25
+    l47 = l39.0
+    l48 = CharCompare(Equal) l47, '\\'
+    branch l48, b23, b21
   b23:
-    l48 = l35.0
-    l49 = CharCompare(Equal) l48, 'r'
-    branch l49, b24, b22
+    l49 = StrConcat l7, s98
+    l7 = l49
+    goto b17
   b24:
-    l50 = StrConcat l7, s98
-    l7 = l50
-    goto b15
+    l55 = RecordTag l39
+    l56 = IntCompare(Equal) l55, 0
+    branch l56, b28, b27
   b25:
-    l58 = RecordTag l35
-    l59 = IntCompare(Equal) l58, 0
-    branch l59, b29, b28
+    l52 = l39.0
+    l53 = CharCompare(Equal) l52, '/'
+    branch l53, b26, b24
   b26:
-    l53 = l35.0
-    l54 = CharCompare(Equal) l53, 'b'
-    branch l54, b27, b25
+    l54 = StrConcat l7, s99
+    l7 = l54
+    goto b17
   b27:
-    l55 = call f22(8)
-    l56 = CharToStr l55
-    l57 = StrConcat l7, l56
-    l7 = l57
-    goto b15
+    l60 = RecordTag l39
+    l61 = IntCompare(Equal) l60, 0
+    branch l61, b31, b30
   b28:
-    l65 = RecordTag l35
-    l66 = IntCompare(Equal) l65, 0
-    branch l66, b32, b31
+    l57 = l39.0
+    l58 = CharCompare(Equal) l57, 'n'
+    branch l58, b29, b27
   b29:
-    l60 = l35.0
-    l61 = CharCompare(Equal) l60, 'f'
-    branch l61, b30, b28
+    l59 = StrConcat l7, s100
+    l7 = l59
+    goto b17
   b30:
-    l62 = call f22(12)
-    l63 = CharToStr l62
-    l64 = StrConcat l7, l63
-    l7 = l64
-    goto b15
+    l65 = RecordTag l39
+    l66 = IntCompare(Equal) l65, 0
+    branch l66, b34, b33
   b31:
-    l78 = RecordTag l35
-    l79 = IntCompare(Equal) l78, 0
-    branch l79, b37, b36
+    l62 = l39.0
+    l63 = CharCompare(Equal) l62, 't'
+    branch l63, b32, b30
   b32:
-    l67 = l35.0
-    l68 = CharCompare(Equal) l67, 'u'
-    branch l68, b33, b31
+    l64 = StrConcat l7, s101
+    l7 = l64
+    goto b17
   b33:
-    l69 = call f21(l0) writeback 0 -> l0
-    l70 = l69
-    l71 = RecordTag l70
-    l72 = IntCompare(Equal) l71, 0
-    branch l72, b35, b34
+    l70 = RecordTag l39
+    l71 = IntCompare(Equal) l70, 0
+    branch l71, b37, b36
   b34:
-    l73 = l70.0
-    l74 = record variant 1 (l73)
-    return l74
+    l67 = l39.0
+    l68 = CharCompare(Equal) l67, 'r'
+    branch l68, b35, b33
   b35:
-    l75 = l70.0
-    l76 = CharToStr l75
-    l77 = StrConcat l7, l76
-    l7 = l77
-    goto b15
+    l69 = StrConcat l7, s102
+    l7 = l69
+    goto b17
   b36:
-    l84 = RecordTag l35
-    l85 = IntCompare(Equal) l84, 1
-    branch l85, b39, b38
+    l77 = RecordTag l39
+    l78 = IntCompare(Equal) l77, 0
+    branch l78, b40, b39
   b37:
-    l80 = l35.0
-    l81 = l80
+    l72 = l39.0
+    l73 = CharCompare(Equal) l72, 'b'
+    branch l73, b38, b36
+  b38:
+    l74 = call f22(8)
+    l75 = CharToStr l74
+    l76 = StrConcat l7, l75
+    l7 = l76
+    goto b17
+  b39:
+    l84 = RecordTag l39
+    l85 = IntCompare(Equal) l84, 0
+    branch l85, b43, b42
+  b40:
+    l79 = l39.0
+    l80 = CharCompare(Equal) l79, 'f'
+    branch l80, b41, b39
+  b41:
+    l81 = call f22(12)
     l82 = CharToStr l81
     l83 = StrConcat l7, l82
     l7 = l83
-    goto b15
-  b38:
+    goto b17
+  b42:
+    l97 = RecordTag l39
+    l98 = IntCompare(Equal) l97, 0
+    branch l98, b48, b47
+  b43:
+    l86 = l39.0
+    l87 = CharCompare(Equal) l86, 'u'
+    branch l87, b44, b42
+  b44:
+    l88 = call f21(l0) writeback 0 -> l0
+    l89 = l88
+    l90 = RecordTag l89
+    l91 = IntCompare(Equal) l90, 0
+    branch l91, b46, b45
+  b45:
+    l92 = l89.0
+    l93 = record variant 1 (l92)
+    return l93
+  b46:
+    l94 = l89.0
+    l95 = CharToStr l94
+    l96 = StrConcat l7, l95
+    l7 = l96
+    goto b17
+  b47:
+    l108 = RecordTag l39
+    l109 = IntCompare(Equal) l108, 1
+    branch l109, b50, b49
+  b48:
+    l99 = l39.0
+    l100 = l99
+    l101 = CharToStr l100
+    l102 = StrConcat s103, l101
+    l103 = StrConcat l102, s81
+    l104 = l0.1
+    l105 = IntSub l104, 1
+    l106 = record variant 0 (l103, l105)
+    l107 = record variant 1 (l106)
+    return l107
+  b49:
     unreachable
-  b39:
-    l86 = call f7(l0, s95)
-    l87 = record variant 1 (l86)
-    return l87
+  b50:
+    l110 = call f7(l0, s95)
+    l111 = record variant 1 (l110)
+    return l111
 
 function f21 Parser.unicodeEscape(l0: Record(4)): Record(9)
     local l1: Record(10)
@@ -22302,7 +22378,7 @@ function f23 Parser.hex4(l0: Record(4)): Record(10)
     l3 = false
     goto b6
   b11:
-    l34 = StrConcat s99, l1
+    l34 = StrConcat s104, l1
     l35 = StrConcat l34, s81
     l36 = call f7(l0, l35)
     l37 = record variant 1 (l36)
@@ -22446,7 +22522,7 @@ function f25 write(l0: Record(1), l1: Str): Void
     l28 = Not l25
     branch l28, b12, b13
   b12:
-    l29 = StrConcat l1, s100
+    l29 = StrConcat l1, s105
     l1 = l29
     goto b13
   b13:
@@ -22467,7 +22543,7 @@ function f25 write(l0: Record(1), l1: Str): Void
   b17:
     l36 = l2.0
     l37 = l36
-    l38 = StrConcat l1, s101
+    l38 = StrConcat l1, s106
     l1 = l38
     l39 = ListLength l37
     l40 = l39
@@ -22482,11 +22558,11 @@ function f25 write(l0: Record(1), l1: Str): Void
     l45 = IntCompare(Greater) l44, 0
     branch l45, b21, b22
   b20:
-    l48 = StrConcat l1, s103
+    l48 = StrConcat l1, s108
     l1 = l48
     goto b1
   b21:
-    l46 = StrConcat l1, s102
+    l46 = StrConcat l1, s107
     l1 = l46
     goto b22
   b22:
@@ -22498,7 +22574,7 @@ function f25 write(l0: Record(1), l1: Str): Void
   b24:
     l51 = l2.0
     l52 = l51
-    l53 = StrConcat l1, s104
+    l53 = StrConcat l1, s109
     l1 = l53
     l54 = true
     l55 = MapKeys l52
@@ -22518,17 +22594,17 @@ function f25 write(l0: Record(1), l1: Str): Void
     l58 = l60
     goto b25
   b28:
-    l66 = StrConcat l1, s106
+    l66 = StrConcat l1, s111
     l1 = l66
     goto b1
   b29:
-    l63 = StrConcat l1, s102
+    l63 = StrConcat l1, s107
     l1 = l63
     goto b30
   b30:
     l54 = false
     call f26(l61, l1) writeback 1 -> l1
-    l64 = StrConcat l1, s105
+    l64 = StrConcat l1, s110
     l1 = l64
     l65 = l52{l61}
     call f25(l65, l1) writeback 1 -> l1
@@ -22551,7 +22627,7 @@ function f26 writeString(l0: Str, l1: Str): Void
     local l15: Str
     local l16: Str
   b0:
-    l2 = StrConcat l1, s107
+    l2 = StrConcat l1, s97
     l1 = l2
     l3 = call f120(l0)
     l4 = l3
@@ -22570,11 +22646,11 @@ function f26 writeString(l0: Str, l1: Str): Void
     l6 = l8
     goto b1
   b4:
-    l16 = StrConcat l1, s107
+    l16 = StrConcat l1, s97
     l1 = l16
     return
   b5:
-    l11 = StrConcat l1, s108
+    l11 = StrConcat l1, s112
     l1 = l11
     goto b7
   b6:
@@ -22583,7 +22659,7 @@ function f26 writeString(l0: Str, l1: Str): Void
   b7:
     goto b3
   b8:
-    l13 = StrConcat l1, s109
+    l13 = StrConcat l1, s113
     l1 = l13
     goto b10
   b9:
@@ -22614,17 +22690,17 @@ function f27 escape(l0: Char): Str
     l1 = CharCompare(Equal) l0, '\n'
     branch l1, b1, b2
   b1:
-    return s110
+    return s114
   b2:
     l2 = CharCompare(Equal) l0, '\r'
     branch l2, b3, b4
   b3:
-    return s111
+    return s115
   b4:
     l3 = CharCompare(Equal) l0, '\t'
     branch l3, b5, b6
   b5:
-    return s112
+    return s116
   b6:
     l4 = CharCode l0
     l5 = l4
@@ -22632,11 +22708,11 @@ function f27 escape(l0: Char): Str
     branch l6, b7, b8
   b7:
     l7 = IntDiv l5, 16
-    l8 = koji_std_string_char_at([Value(Str(53)), Value(Local(7)), Location(456)])
+    l8 = koji_std_string_char_at([Value(Str(53)), Value(Local(7)), Location(461)])
     l9 = CharToStr l8
-    l10 = StrConcat s113, l9
+    l10 = StrConcat s117, l9
     l11 = IntRem l5, 16
-    l12 = koji_std_string_char_at([Value(Str(53)), Value(Local(11)), Location(456)])
+    l12 = koji_std_string_char_at([Value(Str(53)), Value(Local(11)), Location(461)])
     l13 = CharToStr l12
     l14 = StrConcat l10, l13
     return l14
@@ -63996,27 +64072,31 @@ string s23 = "e"
 string s24 = "E"
 string s25 = "expected a string"
 string s26 = "unterminated string"
-string s27 = "\n"
-string s28 = "\t"
-string s29 = "\r"
-string s30 = "0123456789abcdef"
-string s31 = "invalid escape '\\u"
-string s32 = ".0"
-string s33 = "["
-string s34 = ","
-string s35 = "]"
-string s36 = "{"
-string s37 = ":"
-string s38 = "}"
-string s39 = "\""
-string s40 = "\\\""
-string s41 = "\\\\"
-string s42 = "\\n"
-string s43 = "\\r"
-string s44 = "\\t"
-string s45 = "\\u00"
-string s46 = "x"
-string s47 = " "
+string s27 = "unescaped control character in string"
+string s28 = "\""
+string s29 = "\\"
+string s30 = "/"
+string s31 = "\n"
+string s32 = "\t"
+string s33 = "\r"
+string s34 = "invalid escape '\\"
+string s35 = "0123456789abcdef"
+string s36 = "invalid escape '\\u"
+string s37 = ".0"
+string s38 = "["
+string s39 = ","
+string s40 = "]"
+string s41 = "{"
+string s42 = ":"
+string s43 = "}"
+string s44 = "\\\""
+string s45 = "\\\\"
+string s46 = "\\n"
+string s47 = "\\r"
+string s48 = "\\t"
+string s49 = "\\u00"
+string s50 = "x"
+string s51 = " "
 record r0 JsonError
     Syntax (message: Str, line: Int, column: Int)
     NumberOutOfRange (text: Str, line: Int, column: Int)
@@ -64128,7 +64208,7 @@ function f0 main(): Void
     l0 = list []
     l1 = SetFromList l0
     g2 = l1
-    add g2, s46
+    add g2, s50
     l2 = call f3()
     l3 = ListToStr l2
     l4 = list []
@@ -64145,7 +64225,7 @@ function f0 main(): Void
     goto b1
   b3:
     l10 = ListToStr l4
-    l11 = StrConcat l3, s47
+    l11 = StrConcat l3, s51
     l12 = StrConcat l11, l10
     l13 = list []
     l14 = 5
@@ -64164,17 +64244,17 @@ function f0 main(): Void
     goto b4
   b6:
     l22 = ListToStr l13
-    l23 = StrConcat l12, s47
+    l23 = StrConcat l12, s51
     l24 = StrConcat l23, l22
     l25 = MapToStr g2
-    l26 = StrConcat l24, s47
+    l26 = StrConcat l24, s51
     l27 = StrConcat l26, l25
     l28 = record variant 2 (1)
     l29 = record variant 0 ()
     l30 = list [l28, l29]
     l31 = record variant 5 (l30)
     l32 = call f24(l31)
-    l33 = StrConcat l27, s47
+    l33 = StrConcat l27, s51
     l34 = StrConcat l33, l32
     print l34
     return
@@ -65540,71 +65620,95 @@ function f20 Parser.string(l0: Record(4)): Record(8)
     local l21: Int
     local l22: Int
     local l23: Record(8)
-    local l24: Bool
-    local l25: Str
-    local l26: Str
-    local l27: Int
-    local l28: Int
-    local l29: Int
-    local l30: Int
-    local l31: Record(5)
-    local l32: Record(5) // escaped
+    local l24: Int
+    local l25: Bool
+    local l26: Record(3)
+    local l27: Record(8)
+    local l28: Bool
+    local l29: Str
+    local l30: Str
+    local l31: Int
+    local l32: Int
     local l33: Int
     local l34: Int
     local l35: Record(5)
-    local l36: Int
-    local l37: Bool
-    local l38: Char
-    local l39: Bool
-    local l40: Str
-    local l41: Int
-    local l42: Bool
-    local l43: Char
-    local l44: Bool
-    local l45: Str
-    local l46: Int
-    local l47: Bool
-    local l48: Char
-    local l49: Bool
-    local l50: Str
-    local l51: Int
-    local l52: Bool
-    local l53: Char
-    local l54: Bool
-    local l55: Char
-    local l56: Str
-    local l57: Str
-    local l58: Int
-    local l59: Bool
-    local l60: Char
+    local l36: Record(5) // escaped
+    local l37: Int
+    local l38: Int
+    local l39: Record(5)
+    local l40: Int
+    local l41: Bool
+    local l42: Char
+    local l43: Bool
+    local l44: Str
+    local l45: Int
+    local l46: Bool
+    local l47: Char
+    local l48: Bool
+    local l49: Str
+    local l50: Int
+    local l51: Bool
+    local l52: Char
+    local l53: Bool
+    local l54: Str
+    local l55: Int
+    local l56: Bool
+    local l57: Char
+    local l58: Bool
+    local l59: Str
+    local l60: Int
     local l61: Bool
     local l62: Char
-    local l63: Str
+    local l63: Bool
     local l64: Str
     local l65: Int
     local l66: Bool
     local l67: Char
     local l68: Bool
-    local l69: Record(9)
-    local l70: Record(9)
-    local l71: Int
-    local l72: Bool
-    local l73: Record(3)
-    local l74: Record(8)
-    local l75: Char
+    local l69: Str
+    local l70: Int
+    local l71: Bool
+    local l72: Char
+    local l73: Bool
+    local l74: Char
+    local l75: Str
     local l76: Str
-    local l77: Str
-    local l78: Int
-    local l79: Bool
-    local l80: Char
-    local l81: Char // other
+    local l77: Int
+    local l78: Bool
+    local l79: Char
+    local l80: Bool
+    local l81: Char
     local l82: Str
     local l83: Str
     local l84: Int
     local l85: Bool
-    local l86: Record(3)
-    local l87: Record(8)
-    local l88: Record(8)
+    local l86: Char
+    local l87: Bool
+    local l88: Record(9)
+    local l89: Record(9)
+    local l90: Int
+    local l91: Bool
+    local l92: Record(3)
+    local l93: Record(8)
+    local l94: Char
+    local l95: Str
+    local l96: Str
+    local l97: Int
+    local l98: Bool
+    local l99: Char
+    local l100: Char // other
+    local l101: Str
+    local l102: Str
+    local l103: Str
+    local l104: Int
+    local l105: Int
+    local l106: Record(3)
+    local l107: Record(8)
+    local l108: Int
+    local l109: Bool
+    local l110: Record(3)
+    local l111: Record(8)
+    local l112: Record(8)
   b0:
     l1 = call f9(l0, '"')
     l2 = Not l1
@@ -65628,8 +65732,8 @@ function f20 Parser.string(l0: Record(4)): Record(8)
     l12 = IntCompare(Equal) l11, 0
     branch l12, b8, b7
   b5:
-    l88 = record variant 0 (l7)
-    return l88
+    l112 = record variant 0 (l7)
+    return l112
   b6:
     l19 = l8
     l20 = CharCompare(Equal) l19, '"'
@@ -65656,136 +65760,184 @@ function f20 Parser.string(l0: Record(4)): Record(8)
     l23 = record variant 0 (l7)
     return l23
   b12:
-    l24 = CharCompare(NotEqual) l19, '\\'
-    branch l24, b13, b14
+    l24 = CharCode l19
+    l25 = IntCompare(Less) l24, 32
+    branch l25, b13, b14
   b13:
-    l25 = CharToStr l19
-    l26 = StrConcat l7, l25
-    l7 = l26
-    l27 = l0.1
-    l28 = IntAdd l27, 1
-    l0.1 = l28
-    goto b3
+    l26 = call f7(l0, s27)
+    l27 = record variant 1 (l26)
+    return l27
   b14:
-    l29 = l0.1
-    l30 = IntAdd l29, 1
-    l0.1 = l30
-    l31 = call f8(l0)
-    l32 = l31
+    l28 = CharCompare(NotEqual) l19, '\\'
+    branch l28, b15, b16
+  b15:
+    l29 = CharToStr l19
+    l30 = StrConcat l7, l29
+    l7 = l30
+    l31 = l0.1
+    l32 = IntAdd l31, 1
+    l0.1 = l32
+    goto b3
+  b16:
     l33 = l0.1
     l34 = IntAdd l33, 1
     l0.1 = l34
-    l35 = l32
-    l36 = RecordTag l35
-    l37 = IntCompare(Equal) l36, 0
-    branch l37, b17, b16
-  b15:
-    goto b3
-  b16:
-    l41 = RecordTag l35
-    l42 = IntCompare(Equal) l41, 0
-    branch l42, b20, b19
+    l35 = call f8(l0)
+    l36 = l35
+    l37 = l0.1
+    l38 = IntAdd l37, 1
+    l0.1 = l38
+    l39 = l36
+    l40 = RecordTag l39
+    l41 = IntCompare(Equal) l40, 0
+    branch l41, b19, b18
   b17:
-    l38 = l35.0
-    l39 = CharCompare(Equal) l38, 'n'
-    branch l39, b18, b16
+    goto b3
   b18:
-    l40 = StrConcat l7, s27
-    l7 = l40
-    goto b15
+    l45 = RecordTag l39
+    l46 = IntCompare(Equal) l45, 0
+    branch l46, b22, b21
   b19:
-    l46 = RecordTag l35
-    l47 = IntCompare(Equal) l46, 0
-    branch l47, b23, b22
+    l42 = l39.0
+    l43 = CharCompare(Equal) l42, '"'
+    branch l43, b20, b18
   b20:
-    l43 = l35.0
-    l44 = CharCompare(Equal) l43, 't'
-    branch l44, b21, b19
+    l44 = StrConcat l7, s28
+    l7 = l44
+    goto b17
   b21:
-    l45 = StrConcat l7, s28
-    l7 = l45
-    goto b15
+    l50 = RecordTag l39
+    l51 = IntCompare(Equal) l50, 0
+    branch l51, b25, b24
   b22:
-    l51 = RecordTag l35
-    l52 = IntCompare(Equal) l51, 0
-    branch l52, b26, b25
+    l47 = l39.0
+    l48 = CharCompare(Equal) l47, '\\'
+    branch l48, b23, b21
   b23:
-    l48 = l35.0
-    l49 = CharCompare(Equal) l48, 'r'
-    branch l49, b24, b22
+    l49 = StrConcat l7, s29
+    l7 = l49
+    goto b17
   b24:
-    l50 = StrConcat l7, s29
-    l7 = l50
-    goto b15
+    l55 = RecordTag l39
+    l56 = IntCompare(Equal) l55, 0
+    branch l56, b28, b27
   b25:
-    l58 = RecordTag l35
-    l59 = IntCompare(Equal) l58, 0
-    branch l59, b29, b28
+    l52 = l39.0
+    l53 = CharCompare(Equal) l52, '/'
+    branch l53, b26, b24
   b26:
-    l53 = l35.0
-    l54 = CharCompare(Equal) l53, 'b'
-    branch l54, b27, b25
+    l54 = StrConcat l7, s30
+    l7 = l54
+    goto b17
   b27:
-    l55 = call f22(8)
-    l56 = CharToStr l55
-    l57 = StrConcat l7, l56
-    l7 = l57
-    goto b15
+    l60 = RecordTag l39
+    l61 = IntCompare(Equal) l60, 0
+    branch l61, b31, b30
   b28:
-    l65 = RecordTag l35
-    l66 = IntCompare(Equal) l65, 0
-    branch l66, b32, b31
+    l57 = l39.0
+    l58 = CharCompare(Equal) l57, 'n'
+    branch l58, b29, b27
   b29:
-    l60 = l35.0
-    l61 = CharCompare(Equal) l60, 'f'
-    branch l61, b30, b28
+    l59 = StrConcat l7, s31
+    l7 = l59
+    goto b17
   b30:
-    l62 = call f22(12)
-    l63 = CharToStr l62
-    l64 = StrConcat l7, l63
-    l7 = l64
-    goto b15
+    l65 = RecordTag l39
+    l66 = IntCompare(Equal) l65, 0
+    branch l66, b34, b33
   b31:
-    l78 = RecordTag l35
-    l79 = IntCompare(Equal) l78, 0
-    branch l79, b37, b36
+    l62 = l39.0
+    l63 = CharCompare(Equal) l62, 't'
+    branch l63, b32, b30
   b32:
-    l67 = l35.0
-    l68 = CharCompare(Equal) l67, 'u'
-    branch l68, b33, b31
+    l64 = StrConcat l7, s32
+    l7 = l64
+    goto b17
   b33:
-    l69 = call f21(l0) writeback 0 -> l0
-    l70 = l69
-    l71 = RecordTag l70
-    l72 = IntCompare(Equal) l71, 0
-    branch l72, b35, b34
+    l70 = RecordTag l39
+    l71 = IntCompare(Equal) l70, 0
+    branch l71, b37, b36
   b34:
-    l73 = l70.0
-    l74 = record variant 1 (l73)
-    return l74
+    l67 = l39.0
+    l68 = CharCompare(Equal) l67, 'r'
+    branch l68, b35, b33
   b35:
-    l75 = l70.0
-    l76 = CharToStr l75
-    l77 = StrConcat l7, l76
-    l7 = l77
-    goto b15
+    l69 = StrConcat l7, s33
+    l7 = l69
+    goto b17
   b36:
-    l84 = RecordTag l35
-    l85 = IntCompare(Equal) l84, 1
-    branch l85, b39, b38
+    l77 = RecordTag l39
+    l78 = IntCompare(Equal) l77, 0
+    branch l78, b40, b39
   b37:
-    l80 = l35.0
-    l81 = l80
+    l72 = l39.0
+    l73 = CharCompare(Equal) l72, 'b'
+    branch l73, b38, b36
+  b38:
+    l74 = call f22(8)
+    l75 = CharToStr l74
+    l76 = StrConcat l7, l75
+    l7 = l76
+    goto b17
+  b39:
+    l84 = RecordTag l39
+    l85 = IntCompare(Equal) l84, 0
+    branch l85, b43, b42
+  b40:
+    l79 = l39.0
+    l80 = CharCompare(Equal) l79, 'f'
+    branch l80, b41, b39
+  b41:
+    l81 = call f22(12)
     l82 = CharToStr l81
     l83 = StrConcat l7, l82
     l7 = l83
-    goto b15
-  b38:
+    goto b17
+  b42:
+    l97 = RecordTag l39
+    l98 = IntCompare(Equal) l97, 0
+    branch l98, b48, b47
+  b43:
+    l86 = l39.0
+    l87 = CharCompare(Equal) l86, 'u'
+    branch l87, b44, b42
+  b44:
+    l88 = call f21(l0) writeback 0 -> l0
+    l89 = l88
+    l90 = RecordTag l89
+    l91 = IntCompare(Equal) l90, 0
+    branch l91, b46, b45
+  b45:
+    l92 = l89.0
+    l93 = record variant 1 (l92)
+    return l93
+  b46:
+    l94 = l89.0
+    l95 = CharToStr l94
+    l96 = StrConcat l7, l95
+    l7 = l96
+    goto b17
+  b47:
+    l108 = RecordTag l39
+    l109 = IntCompare(Equal) l108, 1
+    branch l109, b50, b49
+  b48:
+    l99 = l39.0
+    l100 = l99
+    l101 = CharToStr l100
+    l102 = StrConcat s34, l101
+    l103 = StrConcat l102, s12
+    l104 = l0.1
+    l105 = IntSub l104, 1
+    l106 = record variant 0 (l103, l105)
+    l107 = record variant 1 (l106)
+    return l107
+  b49:
     unreachable
-  b39:
-    l86 = call f7(l0, s26)
-    l87 = record variant 1 (l86)
-    return l87
+  b50:
+    l110 = call f7(l0, s26)
+    l111 = record variant 1 (l110)
+    return l111
 
 function f21 Parser.unicodeEscape(l0: Record(4)): Record(9)
     local l1: Record(10)
@@ -66051,7 +66203,7 @@ function f23 Parser.hex4(l0: Record(4)): Record(10)
     l1 = l20
     l21 = CharToStr l18
     l22 = koji_std_string_lower([Value(Local(21))])
-    l23 = call f39(s30, l22)
+    l23 = call f39(s35, l22)
     l24 = l23
     l25 = RecordTag l24
     l26 = IntCompare(Equal) l25, 0
@@ -66075,7 +66227,7 @@ function f23 Parser.hex4(l0: Record(4)): Record(10)
     l3 = false
     goto b6
   b11:
-    l34 = StrConcat s31, l1
+    l34 = StrConcat s36, l1
     l35 = StrConcat l34, s12
     l36 = call f7(l0, l35)
     l37 = record variant 1 (l36)
@@ -66219,7 +66371,7 @@ function f25 write(l0: Record(1), l1: Str): Void
     l28 = Not l25
     branch l28, b12, b13
   b12:
-    l29 = StrConcat l1, s32
+    l29 = StrConcat l1, s37
     l1 = l29
     goto b13
   b13:
@@ -66240,7 +66392,7 @@ function f25 write(l0: Record(1), l1: Str): Void
   b17:
     l36 = l2.0
     l37 = l36
-    l38 = StrConcat l1, s33
+    l38 = StrConcat l1, s38
     l1 = l38
     l39 = ListLength l37
     l40 = l39
@@ -66255,11 +66407,11 @@ function f25 write(l0: Record(1), l1: Str): Void
     l45 = IntCompare(Greater) l44, 0
     branch l45, b21, b22
   b20:
-    l48 = StrConcat l1, s35
+    l48 = StrConcat l1, s40
     l1 = l48
     goto b1
   b21:
-    l46 = StrConcat l1, s34
+    l46 = StrConcat l1, s39
     l1 = l46
     goto b22
   b22:
@@ -66271,7 +66423,7 @@ function f25 write(l0: Record(1), l1: Str): Void
   b24:
     l51 = l2.0
     l52 = l51
-    l53 = StrConcat l1, s36
+    l53 = StrConcat l1, s41
     l1 = l53
     l54 = true
     l55 = MapKeys l52
@@ -66291,17 +66443,17 @@ function f25 write(l0: Record(1), l1: Str): Void
     l58 = l60
     goto b25
   b28:
-    l66 = StrConcat l1, s38
+    l66 = StrConcat l1, s43
     l1 = l66
     goto b1
   b29:
-    l63 = StrConcat l1, s34
+    l63 = StrConcat l1, s39
     l1 = l63
     goto b30
   b30:
     l54 = false
     call f26(l61, l1) writeback 1 -> l1
-    l64 = StrConcat l1, s37
+    l64 = StrConcat l1, s42
     l1 = l64
     l65 = l52{l61}
     call f25(l65, l1) writeback 1 -> l1
@@ -66324,7 +66476,7 @@ function f26 writeString(l0: Str, l1: Str): Void
     local l15: Str
     local l16: Str
   b0:
-    l2 = StrConcat l1, s39
+    l2 = StrConcat l1, s28
     l1 = l2
     l3 = call f54(l0)
     l4 = l3
@@ -66343,11 +66495,11 @@ function f26 writeString(l0: Str, l1: Str): Void
     l6 = l8
     goto b1
   b4:
-    l16 = StrConcat l1, s39
+    l16 = StrConcat l1, s28
     l1 = l16
     return
   b5:
-    l11 = StrConcat l1, s40
+    l11 = StrConcat l1, s44
     l1 = l11
     goto b7
   b6:
@@ -66356,7 +66508,7 @@ function f26 writeString(l0: Str, l1: Str): Void
   b7:
     goto b3
   b8:
-    l13 = StrConcat l1, s41
+    l13 = StrConcat l1, s45
     l1 = l13
     goto b10
   b9:
@@ -66387,17 +66539,17 @@ function f27 escape(l0: Char): Str
     l1 = CharCompare(Equal) l0, '\n'
     branch l1, b1, b2
   b1:
-    return s42
+    return s46
   b2:
     l2 = CharCompare(Equal) l0, '\r'
     branch l2, b3, b4
   b3:
-    return s43
+    return s47
   b4:
     l3 = CharCompare(Equal) l0, '\t'
     branch l3, b5, b6
   b5:
-    return s44
+    return s48
   b6:
     l4 = CharCode l0
     l5 = l4
@@ -66405,11 +66557,11 @@ function f27 escape(l0: Char): Str
     branch l6, b7, b8
   b7:
     l7 = IntDiv l5, 16
-    l8 = koji_std_string_char_at([Value(Str(30)), Value(Local(7)), Location(456)])
+    l8 = koji_std_string_char_at([Value(Str(35)), Value(Local(7)), Location(461)])
     l9 = CharToStr l8
-    l10 = StrConcat s45, l9
+    l10 = StrConcat s49, l9
     l11 = IntRem l5, 16
-    l12 = koji_std_string_char_at([Value(Str(30)), Value(Local(11)), Location(456)])
+    l12 = koji_std_string_char_at([Value(Str(35)), Value(Local(11)), Location(461)])
     l13 = CharToStr l12
     l14 = StrConcat l10, l13
     return l14

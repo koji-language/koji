@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### The standard library
+
+-   `json.parse` now rejects escape sequences that JSON does not define and unescaped control characters in strings, rather than accepting them as text.
+
 ## 0.2.4 (preview)
 
 A preview of Koji that fixes the allocator of 0.2.3, whose pages given back to the system could

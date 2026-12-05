@@ -300,6 +300,8 @@ function Parser.string(mut self): Result[string, Failure] {
             return Ok(out)
         }
 
+        if (c.code() < 32) { return Err(self.syntax('unescaped control character in string')) }
+
         if (c != '\\') {
             out += string(c)
             self.position += 1
@@ -311,13 +313,16 @@ function Parser.string(mut self): Result[string, Failure] {
         self.position += 1
 
         match (escaped) {
+            Some('"') => out += '"'
+            Some('\\') => out += '\\'
+            Some('/') => out += '/'
             Some('n') => out += '\n'
             Some('t') => out += '\t'
             Some('r') => out += '\r'
             Some('b') => out += string(charOf(8))
             Some('f') => out += string(charOf(12))
             Some('u') => out += string(self.unicodeEscape()?)
-            Some(other) => out += string(other)
+            Some(other) => return Err(BadSyntax(`invalid escape '\\${other}'`, self.position - 1))
             None => return Err(self.syntax('unterminated string'))
         }
     }

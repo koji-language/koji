@@ -26,7 +26,7 @@ type Json = {
 ## Functions
 
 -   `parse(text: string) -> Result[Json, JsonError]`  
-    Converts a JSON string into a `Json` value.
+    Converts a JSON string into a `Json` value. Strings accept only the escape sequences of JSON, and control characters must be escaped.
 
 -   `stringify(value: Json) -> string`  
     Converts a `Json` value to a JSON string. A `Decimal` is written in full and always with a decimal point (`Decimal(3)` is written `3.0`, `Decimal(1e20)` is written `100000000000000000000.0`), so that parsing the text back gives a `Decimal` again.
