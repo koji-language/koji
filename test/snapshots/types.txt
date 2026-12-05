@@ -41,7 +41,7 @@ module examples/functions.kj
 (at 10 (call (name print) (call (name double):(int) => int (int 21):int):int):void)
 ==== examples/hello.kj
 module examples/hello.kj
-(at 1 (mut text string (string 'Hello, World!'):string)!variable=string)
+(at 1 (immut text _ (string 'Hello Koji? My name rsdenck'):string)!variable=string)
 (at 3 (call (name print) (name text):string):void)
 ==== examples/input.kj
 module examples/input.kj

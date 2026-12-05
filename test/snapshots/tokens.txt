@@ -267,12 +267,10 @@
 10:17 Symbol )
 11:1 End
 ==== examples/hello.kj
-1:1 Keyword mut
-1:5 Identifier text
-1:9 Symbol :
-1:11 Identifier string
-1:18 Symbol =
-1:20 String 'Hello, World!'
+1:1 Keyword immut
+1:7 Identifier text
+1:12 Symbol =
+1:14 String 'Hello Koji? My name rsdenck'
 3:1 Identifier print
 3:6 Symbol (
 3:7 Identifier text

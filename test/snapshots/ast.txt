@@ -35,7 +35,7 @@
 (at 9 (call (name print) (call (name factorial) (int 5))))
 (at 10 (call (name print) (call (name double) (int 21))))
 ==== examples/hello.kj
-(at 1 (mut text string (string 'Hello, World!')))
+(at 1 (immut text _ (string 'Hello Koji? My name rsdenck')))
 (at 3 (call (name print) (name text)))
 ==== examples/input.kj
 (at 1 (immut name Option[string] (call (name input) (string 'What\'s your name?'))))

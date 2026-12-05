@@ -206,7 +206,7 @@ function f2 anonymous function(l0: Record(0), l1: Int): Int
     l2 = IntMul l1, 2
     return l2
 ==== examples/hello.kj
-string s0 = "Hello, World!"
+string s0 = "Hello Koji? My name rsdenck"
 global g0: Str // text
 
 function f0 main(): Void
