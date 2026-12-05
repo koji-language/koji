@@ -37,14 +37,38 @@ function readFile(source: string): string {
 
 immut names = modules('std')
 mut internal: string[] = []
+mut nested: string[] = []
 
 for name in modules('std/koji') {
     internal.push(`koji:${name}`)
 }
 
+// Nested public modules (std/<dir>/<name>.kj), imported as '<dir>/<name>'.
+for entry in match (file.list('std')) {
+    Ok(found) => found
+    Err(error) => panic(`std: ${error}`)
+} {
+    if (entry == 'koji') { continue }
+
+    immut dir = `std/${entry}`
+
+    match (file.list(dir)) {
+        Ok(found) => {
+            for name in found {
+                if (name.endsWith('.kj')) { nested.push(`${entry}/${name[0..name.length() - 3]}`) }
+            }
+        }
+        Err(_) => {}
+    }
+}
+
 mut quoted: string[] = []
 
 for name in names {
+    quoted.push(`'${name}'`)
+}
+
+for name in nested {
     quoted.push(`'${name}'`)
 }
 
@@ -57,7 +81,7 @@ text += `export immut kojiModules = [${quoted.join(', ')}]\n\n`
 text += '// The source of the module `name` of the standard library (`koji:core` for an internal one).\n'
 text += 'export function stdSource(name: string): Option[string] {\n'
 
-for name in names + internal {
+for name in names + nested + internal {
     immut source = if (name.startsWith('koji:')) { `std/koji/${name[5..]}.kj` } else { `std/${name}.kj` }
     text += `    if (name == '${name}') {\n        return Some([\n`
     mut lines = readFile(source).split('\n')

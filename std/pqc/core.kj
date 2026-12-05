@@ -1,0 +1,214 @@
+// The sponge of Keccak-p[1600,24] (FIPS 202): SHA-3 and SHAKE are this sponge with another rate
+// and another suffix on the last block. A lane is a word of 64 bits, held in an `int`.
+
+immut roundConstants = [
+    0x1, 0x8082, -9223372036854742902, -9223372034707259392,
+    0x808b, 0x80000001, -9223372034707259263, -9223372036854743031,
+    0x8a, 0x88, 0x80008009, 0x8000000a,
+    0x8000808b, -9223372036854775669, -9223372036854742903, -9223372036854743037,
+        -9223372036854743038, -9223372036854775680, 0x800a, -9223372034707292150,
+        -9223372034707259263, -9223372036854742912, 0x80000001, -9223372034707259384
+]
+
+immut rotationOffsets = [
+    0, 1, 62, 28, 27,
+    36, 44, 6, 55, 20,
+    3, 10, 43, 25, 39,
+    41, 45, 15, 21, 8,
+    18, 2, 61, 56, 14
+]
+
+// The `n` highest bits of zero as a word (logical right shift of `value` by `n`).
+function shr64(value: int, n: int): int {
+    if (n <= 0) { return value }
+
+    if (n >= 64) { return 0 }
+
+    return (value >> n) & (-1 ^ (-1 << (64 - n)))
+}
+
+// `value` turned left by `n` bits in a word of 64.
+function rotateLeft64(value: int, n: int): int {
+    immut amount = n % 64
+
+    if (amount == 0) { return value }
+
+    return (value << amount) | shr64(value, 64 - amount)
+}
+
+function loadLane(bytes: byte[], at: int): int {
+    mut value = 0
+
+    for i in range(8) {
+        value = value | (int(bytes[at + i]) << (i * 8))
+    }
+
+    return value
+}
+
+function storeLane(mut bytes: byte[], at: int, value: int) {
+    for i in range(8) {
+        bytes[at + i] = byte(shr64(value, i * 8) & 255)
+    }
+}
+
+function keccak(mut state: int[]) {
+    mut round = 0
+
+    while (round < 24) {
+        mut c0 = state[0] ^ state[5] ^ state[10] ^ state[15] ^ state[20]
+        mut c1 = state[1] ^ state[6] ^ state[11] ^ state[16] ^ state[21]
+        mut c2 = state[2] ^ state[7] ^ state[12] ^ state[17] ^ state[22]
+        mut c3 = state[3] ^ state[8] ^ state[13] ^ state[18] ^ state[23]
+        mut c4 = state[4] ^ state[9] ^ state[14] ^ state[19] ^ state[24]
+
+        immut d0 = c4 ^ rotateLeft64(c1, 1)
+        immut d1 = c0 ^ rotateLeft64(c2, 1)
+        immut d2 = c1 ^ rotateLeft64(c3, 1)
+        immut d3 = c2 ^ rotateLeft64(c4, 1)
+        immut d4 = c3 ^ rotateLeft64(c0, 1)
+
+        state[0] = state[0] ^ d0
+        state[5] = state[5] ^ d0
+        state[10] = state[10] ^ d0
+        state[15] = state[15] ^ d0
+        state[20] = state[20] ^ d0
+
+        state[1] = state[1] ^ d1
+        state[6] = state[6] ^ d1
+        state[11] = state[11] ^ d1
+        state[16] = state[16] ^ d1
+        state[21] = state[21] ^ d1
+
+        state[2] = state[2] ^ d2
+        state[7] = state[7] ^ d2
+        state[12] = state[12] ^ d2
+        state[17] = state[17] ^ d2
+        state[22] = state[22] ^ d2
+
+        state[3] = state[3] ^ d3
+        state[8] = state[8] ^ d3
+        state[13] = state[13] ^ d3
+        state[18] = state[18] ^ d3
+        state[23] = state[23] ^ d3
+
+        state[4] = state[4] ^ d4
+        state[9] = state[9] ^ d4
+        state[14] = state[14] ^ d4
+        state[19] = state[19] ^ d4
+        state[24] = state[24] ^ d4
+
+        mut b: int[] = []
+        mut i = 0
+
+        while (i < 25) {
+            b.push(0)
+            i = i + 1
+        }
+
+        mut x = 0
+
+        while (x < 5) {
+            mut y = 0
+
+            while (y < 5) {
+                immut index = x + 5 * y
+                b[y + 5 * ((2 * x + 3 * y) % 5)] = rotateLeft64(state[index], rotationOffsets[index])
+                y = y + 1
+            }
+
+            x = x + 1
+        }
+
+        x = 0
+
+        while (x < 5) {
+            mut y = 0
+
+            while (y < 5) {
+                immut index = x + 5 * y
+                state[index] = b[index] ^ ((b[((x + 1) % 5) + 5 * y] ^ -1) & b[((x + 2) % 5) + 5 * y])
+                y = y + 1
+            }
+
+            x = x + 1
+        }
+
+        state[0] = state[0] ^ roundConstants[round]
+        round = round + 1
+    }
+}
+
+function absorbBlock(mut state: int[], bytes: byte[], at: int, laneCount: int) {
+    mut i = 0
+
+    while (i < laneCount) {
+        state[i] = state[i] ^ loadLane(bytes, at + i * 8)
+        i = i + 1
+    }
+
+    keccak(mut state)
+}
+
+// The result of the Keccak sponge over `input`: `rate` bytes per block, `suffix` as the domain
+// separator (0x06 for SHA-3, 0x1F for SHAKE), and `outputLength` bytes out.
+export function sponge(input: byte[], rate: int, suffix: int, outputLength: int): byte[] {
+    mut state: int[] = []
+    mut i = 0
+
+    while (i < 25) {
+        state.push(0)
+        i = i + 1
+    }
+
+    immut laneCount = rate / 8
+    mut at = 0
+
+    while (at + rate <= input.length()) {
+        absorbBlock(mut state, input, at, laneCount)
+        at = at + rate
+    }
+
+    mut tail: byte[] = []
+    mut j = 0
+
+    while (j < rate) {
+        tail.push(byte(0))
+        j = j + 1
+    }
+
+    mut remaining = at
+
+    while (remaining < input.length()) {
+        tail[remaining - at] = input[remaining]
+        remaining = remaining + 1
+    }
+
+    immut padAt = input.length() - at
+    tail[padAt] = byte(int(tail[padAt]) ^ suffix)
+    tail[rate - 1] = byte(int(tail[rate - 1]) ^ 0x80)
+    absorbBlock(mut state, tail, 0, laneCount)
+
+    mut output: byte[] = []
+    mut produced = 0
+
+    while (produced < outputLength) {
+        mut lane = 0
+
+        while (lane < laneCount and produced < outputLength) {
+            mut offset = 0
+
+            while (offset < 8 and produced < outputLength) {
+                output.push(byte(shr64(state[lane], offset * 8) & 255))
+                produced = produced + 1
+                offset = offset + 1
+            }
+
+            lane = lane + 1
+        }
+
+        if (produced < outputLength) { keccak(mut state) }
+    }
+
+    return output
+}

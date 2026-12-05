@@ -1,0 +1,51 @@
+// Random bytes from the system, for keys and seeds. This uses the host system's random source
+// (getrandom on Linux, getentropy on macOS, BCryptGenRandom on Windows) through `koji:host`.
+
+import { Address, allocate, free, read } from 'koji:unsafe'
+import { systemRandom } from 'koji:host'
+
+export type EntropyError = {
+    InvalidLength(length: int)
+    Unavailable
+}
+
+export function display(error: EntropyError): string {
+    return match (error) {
+        InvalidLength(length) => `invalid random length ${length}`
+        Unavailable => 'system random source is unavailable'
+    }
+}
+
+function readByte(buffer: Address, at: int): int {
+    immut wordAt = (at / 8) * 8
+    immut shift = (at % 8) * 8
+    immut word: int = read(buffer, wordAt)
+    return (word >> shift) & 255
+}
+
+// `length` random bytes from the system.
+export function randomBytes(length: int): Result[byte[], EntropyError] {
+    if (length < 0) { return Err(InvalidLength(length)) }
+
+    if (length == 0) { return Ok([]) }
+
+    immut size = ((length + 7) / 8) * 8
+    immut buffer = allocate(size)
+    immut ok = systemRandom(buffer, length)
+
+    if (not ok) {
+        free(buffer)
+        return Err(Unavailable)
+    }
+
+    mut out: byte[] = []
+    mut i = 0
+
+    while (i < length) {
+        out.push(byte(readByte(buffer, i)))
+        i = i + 1
+    }
+
+    free(buffer)
+    return Ok(out)
+}

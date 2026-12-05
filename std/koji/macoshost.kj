@@ -2,11 +2,12 @@
 // is on macOS (each system has one, with the same functions: koji:linuxhost, koji:windowshost).
 // Compiled with the programs: no globals.
 
-import { Address, CInt, CSize, allocate, free, write } from 'koji:unsafe'
+import { Address, CInt, CSize, allocate, free, offset, write } from 'koji:unsafe'
 import { posixArchitectureName, posixChangeMode, posixClock, posixCloseDirectory, posixDescriptor, posixOpenMode } from 'koji:posixhost'
 
 extern function executablePathInto(buffer: Address, size: Address): CInt from '_NSGetExecutablePath'
 extern function textLength(text: Address): int from 'koji_bytes_length'
+extern function getentropy(bytes: Address, size: CSize): CInt
 
 export function openMode(kind: string): string {
     return posixOpenMode(kind)
@@ -62,4 +63,21 @@ export function executableInto(buffer: Address, size: int): int {
 // The name of the processor (uname: fields of 256 bytes).
 export function architectureName(): string {
     return posixArchitectureName(256)
+}
+
+// Fills `size` bytes of random from the system (getentropy). `size` must be 256 or less.
+export function systemRandom(bytes: Address, size: int): boolean {
+    mut done = 0
+
+    while (done < size) {
+        mut part = size - done
+
+        if (part > 256) { part = 256 }
+
+        if (getentropy(offset(bytes, done), part) != 0) { return false }
+
+        done = done + part
+    }
+
+    return true
 }

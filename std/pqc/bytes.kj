@@ -1,0 +1,42 @@
+// Byte helpers for the PQC modules: comparison and clearing.
+
+// Whether `left` and `right` hold the same bytes. When the lengths match, every byte is read so
+// the comparison does not stop at the first difference.
+export function equal(left: byte[], right: byte[]): boolean {
+    if (left.length() != right.length()) { return false }
+
+    mut difference = 0
+    mut i = 0
+
+    while (i < left.length()) {
+        difference = difference | (int(left[i]) ^ int(right[i]))
+        i = i + 1
+    }
+
+    return difference == 0
+}
+
+// Zeros `bytes` in place. This clears this list, not other copies of its contents that may exist.
+export function wipe(mut bytes: byte[]) {
+    mut i = 0
+
+    while (i < bytes.length()) {
+        bytes[i] = byte(0)
+        i = i + 1
+    }
+}
+
+// A new list with the bytes of `left` followed by the bytes of `right`.
+export function concat(left: byte[], right: byte[]): byte[] {
+    mut out: byte[] = []
+
+    for value in left {
+        out.push(value)
+    }
+
+    for value in right {
+        out.push(value)
+    }
+
+    return out
+}
