@@ -5108,3 +5108,48 @@ immut f = first
 type error: test.kj:5:11: the type arguments of 'first' are not known here: call it, or use it where a function type is expected (annotate the variable)
     5 | immut f = first
       |           ^^^^^
+==== a_loop_without_break_never_ends #1
+---- source
+function firstSquareAbove(limit: int): int {
+    mut n = 0
+
+    while (true) {
+        if (n * n > limit) { return n }
+
+        n += 1
+    }
+}
+
+print(firstSquareAbove(50))
+---- output
+8
+==== a_loop_without_break_never_ends #2
+---- source
+function find(limit: int): int {
+    mut n = 0
+
+    while (true) {
+        if (n > limit) { break }
+
+        n += 1
+    }
+}
+---- error
+type error: test.kj:1:1: 'find' must return a value of type int (add a 'return' or end with an expression)
+    1 | function find(limit: int): int {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+==== a_loop_without_break_never_ends #3
+---- source
+function find(items: int[]): int {
+    while (true) {
+        for item in items {
+            if (item > 2) { break }
+        }
+
+        return 0
+    }
+}
+
+print(find([1, 3]))
+---- output
+0

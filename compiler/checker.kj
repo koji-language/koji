@@ -215,6 +215,9 @@ type ModuleState = {
     moved: Moves
     // The scope index where each loop being checked starts.
     loopScopes: int[]
+    // For each of those loops, whether a `break` of its own was found (`while (true)` without one
+    // never ends).
+    loopBreaks: boolean[]
     // While checking the patterns of a `match` on a variable: its bindings borrow.
     borrowingMatch: boolean
     // Its `unsafe mut` variables, which its functions may use.
@@ -224,7 +227,7 @@ type ModuleState = {
 function emptyState(): ModuleState {
     return {
         isEntry: false, scopes: [], functionScopes: [], returns: [], file: '', path: '', dir: '', line: 0,
-        span: noSpan(), lines: [], moved: [:], loopScopes: [], borrowingMatch: false, unsafeVariables: Set.from([])
+        span: noSpan(), lines: [], moved: [:], loopScopes: [], loopBreaks: [], borrowingMatch: false, unsafeVariables: Set.from([])
     }
 }
 
@@ -929,6 +932,7 @@ function Checker.restoreState(mut self, saved: SavedState) {
 
     while (self.state.loopScopes.length() > saved.loopScopes) {
         self.state.loopScopes.pop()
+        self.state.loopBreaks.pop()
     }
 
     self.state.line = saved.line
@@ -3325,7 +3329,8 @@ function Checker.checkStatements(mut self, statements: Node[], expected: Option[
         }
     }
 
-    if (statements.length() > 0 and isStatement(statements[statements.length() - 1])) { return Ok(VoidType) }
+    // A statement gives no value, but one that never ends (`while (true)`) leaves the block `never`.
+    if (statements.length() > 0 and isStatement(statements[statements.length() - 1]) and tail != NeverType) { return Ok(VoidType) }
 
     return Ok(tail)
 }
@@ -3497,9 +3502,17 @@ function Checker.statementType(mut self, node: Node, expected: Option[Type]): Re
         While(condition, body) => {
             self.checkCondition(condition, 'while')?
             self.state.loopScopes.push(self.state.scopes.length())
+            self.state.loopBreaks.push(false)
             self.checkBlock(body, None, [])?
             self.state.loopScopes.pop()
-            return Ok(VoidType)
+            immut broken = self.state.loopBreaks.pop() == Some(true)
+
+            // `while (true)` without a `break` of its own never ends: what follows it is not
+            // reached, as after a `return` (a function may end with it).
+            match (unlocated(condition).kind) {
+                BooleanLiteral(true) if (not broken) => return Ok(NeverType)
+                _ => return Ok(VoidType)
+            }
         }
         For(variable, isMut, iterable, body) => {
             immut iterableType = self.checkValue(iterable, None)?
@@ -3545,11 +3558,17 @@ function Checker.statementType(mut self, node: Node, expected: Option[Type]): Re
             }
             symbol.unread = Some(if (isMut) { `for mut ${list}` } else { 'for' })
             self.state.loopScopes.push(self.state.scopes.length())
+            self.state.loopBreaks.push(false)
             self.checkBlock(body, None, [{ name: variable, symbol: symbol }])?
             self.state.loopScopes.pop()
+            self.state.loopBreaks.pop()
             return Ok(VoidType)
         }
-        Break => return Ok(NeverType)
+        Break => {
+            if (self.state.loopBreaks.length() > 0) { self.state.loopBreaks[self.state.loopBreaks.length() - 1] = true }
+
+            return Ok(NeverType)
+        }
         Continue => return Ok(NeverType)
         Return(value) => {
             self.checkReturn(value)?
@@ -4066,7 +4085,9 @@ function Checker.checkFunction(mut self, name: string, params: Param[], signatur
     // Moves inside the function only concern its own variables.
     immut savedMoved = self.state.moved
     immut savedLoops = self.state.loopScopes
+    immut savedBreaks = self.state.loopBreaks
     self.state.loopScopes = []
+    self.state.loopBreaks = []
     self.state.returns.push({ declared: declared, inferred: None })
     immut valueExpected = match (declared) {
         Some(VoidType) => None
@@ -4111,6 +4132,7 @@ function Checker.checkFunction(mut self, name: string, params: Param[], signatur
     self.endScope()?
     self.state.moved = savedMoved
     self.state.loopScopes = savedLoops
+    self.state.loopBreaks = savedBreaks
     immut endsWithExpression = tail is Some
     mut returned = VoidType
 

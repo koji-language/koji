@@ -1,0 +1,39 @@
+// A text of two million words, made from a vocabulary by a pseudo-random sequence, split and
+// counted in a map: strings, and a map of strings.
+
+mut vocabulary: string[] = []
+
+for i in range(5000) {
+    vocabulary.push(`w${i * 7919 % 10007}`)
+}
+
+mut state = 42
+mut words: string[] = []
+
+for _ in range(2000000) {
+    state = (state * 1103515245 + 12345) % 2147483648
+    words.push(vocabulary[state % 5000])
+}
+
+immut text = words.join(' ')
+mut counts: Map[string, int] = [:]
+
+for word in text.split(' ') {
+    match (counts.get(word)) {
+        Some(n) => counts[word] = n + 1
+        None => counts[word] = 1
+    }
+}
+
+mut most = 0
+mut letters = 0
+
+for word in counts {
+    immut n = counts[word]
+
+    if (n > most) { most = n }
+
+    letters += word.length() * n
+}
+
+print(`${counts.length()} words, the most common ${most} times, ${letters} letters`)

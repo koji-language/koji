@@ -1011,9 +1011,61 @@ function Lowering.unshared(mut self, target: Target, line: int, unshare: string)
             self.current.push(MMove(own, MReg(local)))
             return own
         }
+        // `bodies[i].vx = v`: the record of an item of a local list. When neither is shared and
+        // the index is in range, the record in place; else the library (which copies, or panics).
+        LocalPlace(local) if (target.path.length() == 1 and self.oneWordItems(local)) => {
+            match (target.path[0]) {
+                IndexStep(index) => {
+                    immut at = self.register(self.value(index))
+                    immut join = self.newBlock()
+                    immut slow = self.coldBlock()
+                    immut listCount = self.temporary()
+                    self.current.push(MLoad(listCount, MBase(local, 0), 8))
+                    immut inRange = self.newBlock()
+                    self.endPiece(MBranch('a', MReg(listCount), MImm(1), slow, inRange))
+                    self.startPiece(inRange)
+                    immut length = self.temporary()
+                    self.current.push(MLoad(length, MBase(local, 32), 8))
+                    immut found = self.newBlock()
+                    self.endPiece(MBranch('ae', MReg(at), MReg(length), slow, found))
+                    self.startPiece(found)
+                    immut slots = self.temporary()
+                    self.current.push(MLoad(slots, MBase(local, 24), 8))
+                    immut item = self.temporary()
+                    self.current.push(MLoad(item, MIndexed(slots, at, 8, 0), 8))
+                    immut itemCount = self.temporary()
+                    self.current.push(MLoad(itemCount, MBase(item, 0), 8))
+                    immut alone = self.newBlock()
+                    self.endPiece(MBranch('a', MReg(itemCount), MImm(1), slow, alone))
+                    self.startPiece(alone)
+                    self.current.push(MMove(own, MReg(item)))
+                    self.endPiece(MJump(join))
+                    self.startPiece(slow)
+                    self.unsharedThrough(target, line, unshare, own)
+                    self.endPiece(MJump(join))
+                    self.startPiece(join)
+                    return own
+                }
+                _ => {}
+            }
+        }
         _ => {}
     }
 
+    self.unsharedThrough(target, line, unshare, own)
+    return own
+}
+
+// Whether the local is a list of items of one word.
+function Lowering.oneWordItems(self, local: int): boolean {
+    return match (self.routine.locals[local].ty) {
+        ListTy(item) => not wideType(item)
+        _ => false
+    }
+}
+
+// `unshared` through the library: the value at the target, copied when shared, into `own`.
+function Lowering.unsharedThrough(mut self, target: Target, line: int, unshare: string, own: int) {
     immut variable = self.variable(target, line)
     immut shared = self.temporary()
     self.current.push(MLoad(shared, MBase(variable.address, 0), 8))
@@ -1028,7 +1080,6 @@ function Lowering.unshared(mut self, target: Target, line: int, unshare: string)
     self.startPiece(alone)
     self.current.push(MLoad(own, MBase(variable.address, 0), 8))
     self.closeVariable(variable)
-    return own
 }
 
 // The address of the variable of a target (a `void **`, as the library takes it): a local is put
@@ -1301,10 +1352,19 @@ function Lowering.heldAtBlocks(mut self): int[][] {
     mut given: int[][] = []
     mut kept: int[][] = []
     mut following: int[][] = []
+    immut starts = liveAtStart(routine)
 
     for block in range(routine.blocks.length()) {
         mut low = none
         mut high = all
+
+        // An owned local that is not read from the start of the block is released there (in
+        // `lowerMir`): it holds nothing after the block, so a loop does not release it again each
+        // round.
+        for local in range(routine.locals.length()) {
+            if (self.owned[local] and not self.writeback[local] and not starts[block].has(local)) { removeBit(mut high, local) }
+        }
+
         immut instructions = routine.blocks[block].instructions
 
         for position in range(instructions.length()) {
@@ -2718,6 +2778,29 @@ function Lowering.instruction(mut self, instruction: Instruction) {
                     immut operation = if (other == 'IntDiv') { 'div' } else { 'rem' }
 
                     match (second) {
+                        // By a power of 2: shifts, which round toward zero as the division does.
+                        MImm(number) if (powerOfTwo(number) >= 1 and isRegister(first)) => {
+                            immut shift = powerOfTwo(number)
+                            // `x / 8`: (x + (x < 0 ? 7 : 0)) >> 3. The sign as 0 or -1, then its
+                            // low bits as the bias.
+                            immut sign = self.temporary()
+                            self.current.push(MBinary(sign, 'sar', first, MImm(63), -1))
+                            immut bias = self.temporary()
+                            self.current.push(MBinary(bias, 'shr', MReg(sign), MImm(64 - shift), -1))
+                            immut biased = self.temporary()
+                            self.current.push(MBinary(biased, 'add', first, MReg(bias), -1))
+
+                            if (other == 'IntDiv') {
+                                self.current.push(MBinary(dest, 'sar', MReg(biased), MImm(shift), -1))
+                            } else {
+                                // `x % 8`: x minus the multiple of 8 that the division leaves.
+                                immut quotient = self.temporary()
+                                self.current.push(MBinary(quotient, 'sar', MReg(biased), MImm(shift), -1))
+                                immut multiple = self.temporary()
+                                self.current.push(MBinary(multiple, 'shl', MReg(quotient), MImm(shift), -1))
+                                self.current.push(MBinary(dest, 'sub', first, MReg(multiple), -1))
+                            }
+                        }
                         // Neither zero nor -1: nothing to check.
                         MImm(number) if (number != 0 and number != -1) => self.current.push(MBinary(dest, operation, first, second, -1))
                         _ => {
@@ -3628,5 +3711,27 @@ function kindText(instruction: Instruction): string {
         PrintIns(_, _) => 'PrintIns'
         RangeNextIns(_, _, _, _, _, _) => 'RangeNextIns'
         RangeCheckIns(_, _) => 'RangeCheckIns'
+    }
+}
+
+// n = 2^k with k from 1 to 62: k; else -1.
+function powerOfTwo(n: int): int {
+    if (n < 2) { return -1 }
+
+    mut k = 0
+    mut rest = n
+
+    while (rest % 2 == 0) {
+        rest = rest / 2
+        k += 1
+    }
+
+    return if (rest == 1) { k } else { -1 }
+}
+
+function isRegister(value: MValue): boolean {
+    return match (value) {
+        MReg(_) => true
+        _ => false
     }
 }

@@ -46,7 +46,7 @@ build/kojic test test/*.kj
 | `bootstrap/` | The seed, the scripts that build and pack Koji, and the generators of the tables of the library (`bootstrap/generate/`). |
 | `examples/` | Small programs, all checked by the tests. |
 | `editors/textmate/` | The grammar for editors (the extension of VS Code is [koji-vscode](https://github.com/koji-language/koji-vscode)). |
-| `bench/` | `bench/compiler.sh`: the speed of the compiler on its own source. |
+| `bench/` | `bench/compiler.sh`: the speed of the compiler on its own source; `bench/run.sh`: the generated code against the same programs in C (`bench/programs/`). |
 
 ### The stages of the compiler
 

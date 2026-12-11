@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+-   The benchmarks of the generated code (`bench/run.sh`): binary trees, fannkuch, n-body, spectral norm and a count of words, each in Koji and in C (`cc -O2`), checked to print the same and timed. Koji takes 1.4 to 7 times C's time on them for now; the goal of 1.0 is 1.2 at most.
+
+### Changed
+
+-   A `while (true)` with no `break` of its own never ends, as `panic` does: a function can end with one whose body returns, with no `return` after it.
+
+### Faster
+
+-   A conversion to `float` no longer waits for the one before it (`cvtsi2sd` kept the register of its last result): loops of floats about twice as fast (spectral norm from 1.45 s to 0.69 s).
+-   Division and remainder of an `int` by a constant power of two are shifts.
+-   A field of an item of a list is set in place when the list and the item have one owner, without a call.
+-   A loop no longer drops again, at each round, the values that died before it.
+
 ## 0.5.0 (preview)
 
 A preview of Koji whose generic code can own resources: a type parameter declared `[take T]`

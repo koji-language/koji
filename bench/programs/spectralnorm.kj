@@ -1,0 +1,69 @@
+// The largest singular value of an infinite matrix, approximated on its first 2000 rows by the
+// power method (in billionths): floats in plain loops over lists.
+
+import math
+
+function entry(i: int, j: int): float {
+    return float(1) / float((i + j) * (i + j + 1) / 2 + i + 1)
+}
+
+function times(v: float[]): float[] {
+    mut out: float[] = []
+
+    for i in range(v.length()) {
+        mut sum = float(0)
+
+        for j in range(v.length()) {
+            sum += entry(i, j) * v[j]
+        }
+
+        out.push(sum)
+    }
+
+    return out
+}
+
+function timesTransposed(v: float[]): float[] {
+    mut out: float[] = []
+
+    for i in range(v.length()) {
+        mut sum = float(0)
+
+        for j in range(v.length()) {
+            sum += entry(j, i) * v[j]
+        }
+
+        out.push(sum)
+    }
+
+    return out
+}
+
+immut n = 2000
+mut u: float[] = []
+
+for _ in range(n) {
+    u.push(float(1))
+}
+
+mut v: float[] = []
+
+for _ in range(10) {
+    v = timesTransposed(times(u))
+    u = timesTransposed(times(v))
+}
+
+mut vbv = float(0)
+mut vv = float(0)
+
+for i in range(n) {
+    vbv += u[i] * v[i]
+    vv += v[i] * v[i]
+}
+
+immut norm = match (math.sqrt(vbv / vv)) {
+    Ok(root) => root
+    Err(_) => panic('no square root')
+}
+
+print(int(norm * float(1000000000)))

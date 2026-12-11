@@ -1,0 +1,37 @@
+// Binary trees made and walked, many times: allocation, sum types and the release of values that
+// are no longer used.
+
+type Tree = {
+    Leaf
+    Node(left: Tree, right: Tree)
+}
+
+function make(depth: int): Tree {
+    if (depth == 0) { return Node(Leaf, Leaf) }
+
+    return Node(make(depth - 1), make(depth - 1))
+}
+
+function count(tree: Tree): int {
+    return match (tree) {
+        Leaf => 0
+        Node(left, right) => 1 + count(left) + count(right)
+    }
+}
+
+immut maxDepth = 16
+print(`stretch: ${count(make(maxDepth + 1))}`)
+immut longLived = make(maxDepth)
+
+for depth in range(4, maxDepth + 1, 2) {
+    immut iterations = 1 << (maxDepth - depth + 4)
+    mut total = 0
+
+    for _ in range(iterations) {
+        total += count(make(depth))
+    }
+
+    print(`${iterations} trees of depth ${depth}: ${total}`)
+}
+
+print(`long lived: ${count(longLived)}`)

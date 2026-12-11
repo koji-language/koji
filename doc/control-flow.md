@@ -118,6 +118,20 @@ while (count < 5) {
 }
 ```
 
+A `while (true)` with no `break` of its own never ends (only a `return` or a panic leaves it), so a function can end with one, with no `return` after it:
+
+```koji
+function firstSquareAbove(limit: int): int {
+    mut n = 0
+
+    while (true) {
+        if (n * n > limit) { return n }
+
+        n += 1
+    }
+}
+```
+
 ### `break` and `continue`
 
 -   `break`: exits the current loop immediately.

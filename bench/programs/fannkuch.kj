@@ -1,0 +1,77 @@
+// The permutations of n items: for each one, how many times its first items are reversed until
+// the first one is 0. Prints a checksum and the most reversals. Integers and lists.
+
+function fannkuch(n: int): int[] {
+    mut perm: int[] = []
+    mut perm1: int[] = []
+    mut count: int[] = []
+
+    for i in range(n) {
+        perm.push(0)
+        perm1.push(i)
+        count.push(0)
+    }
+
+    mut maxFlips = 0
+    mut checksum = 0
+    mut permCount = 0
+    mut r = n
+
+    while (true) {
+        while (r != 1) {
+            count[r - 1] = r
+            r -= 1
+        }
+
+        for i in range(n) {
+            perm[i] = perm1[i]
+        }
+
+        mut flips = 0
+        mut k = perm[0]
+
+        while (k != 0) {
+            mut i = 0
+            mut j = k
+
+            while (i < j) {
+                immut t = perm[i]
+                perm[i] = perm[j]
+                perm[j] = t
+                i += 1
+                j -= 1
+            }
+
+            flips += 1
+            k = perm[0]
+        }
+
+        if (flips > maxFlips) { maxFlips = flips }
+
+        checksum += if (permCount % 2 == 0) { flips } else { -flips }
+
+        // The next permutation: rotates the first r + 1 items while their counter runs out.
+        while (true) {
+            if (r == n) { return [checksum, maxFlips] }
+
+            immut first = perm1[0]
+
+            for i in range(r) {
+                perm1[i] = perm1[i + 1]
+            }
+
+            perm1[r] = first
+            count[r] -= 1
+
+            if (count[r] > 0) { break }
+
+            r += 1
+        }
+
+        permCount += 1
+    }
+}
+
+immut result = fannkuch(10)
+print(result[0])
+print(`flips: ${result[1]}`)
