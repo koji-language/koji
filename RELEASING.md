@@ -8,10 +8,10 @@
     too, on each push, as the artifact `koji-packages`).
 4.  Make the tag `v<version>`, one of two ways; either way, the workflow
     `.github/workflows/release.yml` builds, tests and packs Koji again (some 10 minutes):
-    -   with a release on GitHub (Releases, Draft a new release, `v0.4.1` as a new tag on `main`,
+    -   with a release on GitHub (Releases, Draft a new release, `v0.5.0` as a new tag on `main`,
         Publish release): the packages and `SHA256SUMS` are added to it, and its notes are those
         of `CHANGELOG.md` if it was published with none;
-    -   or pushed (`git tag v0.4.1 && git push origin v0.4.1`): the workflow makes a draft release
+    -   or pushed (`git tag v0.5.0 && git push origin v0.5.0`): the workflow makes a draft release
         with the packages and the notes, to read and publish on GitHub.
     Make it only once the commit of the version is merged into `main`, and check, in Draft a new
     release, that the last commit of Target is that one: a tag made before it fails the check of

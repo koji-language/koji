@@ -720,7 +720,7 @@ function make(): int[] {
 mut seen = Set.from([])
 seen.add('x')
 print(make(), range(3), range(5, 0, -2), seen)
-print(json.stringify(json.Array([json.Int(1), json.Null, json.Bool(true)])))
+print(json.stringify(json.Array([json.Int(1), json.Null, json.Boolean(true)])))
 ---- output
 [3, 11] [0, 1, 2] [5, 3, 1] Set(['x'])
 [1,null,true]
@@ -1445,7 +1445,7 @@ _ => print('no tags')
 Err(error) => print(error)
 }
 
-immut built: Json = Object(['list': Array([Int(1), Decimal(2.0), Bool(false), Null]), 'text': String('x')])
+immut built: Json = Object(['list': Array([Int(1), Decimal(2.0), Boolean(false), Null]), 'text': String('x')])
 print(json.stringify(built))
 print(json.parse('[1, 2,'), json.parse('99999999999999999999'))
 
@@ -1454,7 +1454,7 @@ Ok(value) => print(value)
 Err(error) => print('error:', error)
 }
 ---- output
-Object(['name': String('Koji 2'), 'version': Int(1), 'ratio': Decimal(2.5), 'tags': Array([String('fast'), String('safe')]), 'nested': Object(['ok': Bool(true), 'none': Null]), 'big': Decimal(1e300), 'escaped': String('a"b\ncé')])
+Object(['name': String('Koji 2'), 'version': Int(1), 'ratio': Decimal(2.5), 'tags': Array([String('fast'), String('safe')]), 'nested': Object(['ok': Boolean(true), 'none': Null]), 'big': Decimal(1e300), 'escaped': String('a"b\ncé')])
 {"name":"Koji 2","version":1,"ratio":2.5,"tags":["fast","safe"],"nested":{"ok":true,"none":null},"big":1e300,"escaped":"a\"b\ncé"}
 Some(String('Koji 2')) None
 Some(1) Some(1) None
@@ -1680,25 +1680,28 @@ immut total = task.group((tasks) => {
 })
 print(total)
 
-// With no capacity, a send waits for its value to be received.
+// With no capacity, a send waits for its value to be received: 'received' comes after
+// 'receiving'. The value is printed after the group, since the two tasks go on at once.
 immut meeting: task.Channel[string] = task.channel(0)
-task.group((tasks) => {
+immut given = task.group((tasks) => {
     tasks.spawn(() => {
         meeting.send('hello')
         print('received')
     })
-    tasks.spawn(() => {
+    immut receiver = tasks.spawn(() => {
         print('receiving')
-        print(meeting.receive())
+        return meeting.receive()
     })
+    return receiver.wait()
 })
+print(given)
 ---- output
 100
 ['a', 'b']
 4950
 receiving
-Some('hello')
 received
+Some('hello')
 ==== calls_that_block_while_tasks_run
 ---- source
 import file
@@ -1873,10 +1876,22 @@ import hash
 print(hash.sha256('abc'))
 print(hash.sha256(''))
 print(hash.sha512('abc').length())
+print(hash.sha256Bytes('abc'.bytes())[..4], hash.sha512Bytes([]).length())
+immut notText: byte[] = [255, 0]
+mut hex = ''
+
+for b in hash.sha256Bytes(notText)[..8] {
+    immut digits = '0123456789abcdef'
+    hex += `${digits[int(b) >> 4]}${digits[int(b) & 15]}`
+}
+
+print(hex)
 ---- output
 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 128
+[186, 120, 22, 191] 64
+ea5dbf9596d187e9
 ==== the_arguments_of_a_command_line
 ---- source
 import cli

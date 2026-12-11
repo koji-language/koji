@@ -97,14 +97,15 @@ For a value that is not move-only, `take` makes no difference: the function rece
 The compiler checks that a move-only value is never copied:
 
 -   A value cannot be moved out of a parameter (unless it is `take`), `self`, the `for` variable or a `match` binding on a variable.
--   A value cannot be copied out of a field or an element (`g = pair.first`).
+-   A field can be moved out of a variable that owns its value (`g = pair.first`): the variable cannot be used anymore, and its other fields are dropped there. Not when its type has a `drop`, which runs on the whole value.
+-   A value cannot be moved out of an element of a list or a map (`g = files[0]`): it is used in place (`files[0].read()`), or taken out with `removeAt`, `pop` or the map's `remove`. The methods that give copies (`filter` and `find` of a list, `get` and `values` of a map) cannot be used.
 -   A variable declared outside a loop or a function cannot be moved inside it: the next iteration, or the next call, would use it again.
 -   A function cannot use a move-only variable of the functions around it (closures capture copies).
 -   `for mut` cannot be used on a list of move-only values.
 
 ## Drop
 
-When the owner of a move-only value goes out of scope, the value is **dropped**: a file is closed, and the `drop` method of the type runs. This happens at the end of the block, when the function returns (also through `?`), when the variable gets a new value, and at the end of the program. Variables are dropped in the reverse order of their declaration.
+When the owner of a move-only value goes out of scope, the value is **dropped**: a file is closed, and the `drop` method of the type runs. This happens at the end of the block, when the function returns (also through `?`), when the variable (or the field, the item or the value of a map that holds it) gets a new value, and at the end of the program. Variables are dropped in the reverse order of their declaration.
 
 ```koji
 type Connection = {

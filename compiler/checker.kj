@@ -5,7 +5,7 @@ import file
 import system
 import { Node, Pattern, TypeExpr, TypeDef, Param, TypeParam, Field, Arm, Entry, ObjectEntry, Span, parseFrom, annotated, isTestName } from 'parser.kj'
 import { tokenize, isDot } from 'lexer.kj'
-import { Type, TypeKind, TypeInfo, FieldType, VariantInfo, unconstrained, equatable, orderable, constraintName, isNumeric, mixesFloatAndDecimal, containsUnknown, anyUnknown, fillUnknown, substitute, signatureParams, assignable, join, namedParts, display, displayAll, fieldsOf, variantsOf, findField } from 'types.kj'
+import { Type, TypeKind, TypeInfo, FieldType, VariantInfo, movable, unconstrained, equatable, orderable, constraintName, isNumeric, mixesFloatAndDecimal, containsUnknown, anyUnknown, fillUnknown, substitute, signatureParams, assignable, join, namedParts, display, displayAll, fieldsOf, variantsOf, findField } from 'types.kj'
 import { decimalLiteral } from 'decimal.kj'
 import { foreignModule } from 'foreign.kj'
 import { Packages, isPackagePath, packageFile, foreignAllowed, preparePackages, noPackages } from 'packages.kj'
@@ -132,6 +132,12 @@ type Unread = {
     changed: boolean
 }
 
+type Receiver = {
+    object: int
+    name: string
+    unread: Option[Unread]
+}
+
 type ModuleInfo = {
     // How messages name the module (`math.kj`, `json`).
     display: string
@@ -153,6 +159,8 @@ type MethodInfo = {
     generics: int
     typeParams: TypeParam[]
     constraints: int[]
+    // Declared with `export`: seen outside its module.
+    exported: boolean
 }
 
 type ReturnContext = {
@@ -247,6 +255,9 @@ export type Tables = {
     types: Map[int, Type]
     // Variables read by moving them out (`g = f` reads `f`).
     moves: Set[int]
+    // Fields moved out of a variable that owns its value (`box.value` in `Box.unwrap(take self)`):
+    // the variable is taken whole, and its other fields are dropped.
+    fieldMoves: Set[int]
     // Declarations of a variable that owns a move-only value: it is dropped at the end of its block.
     declares: Set[int]
     // Assignments that replace a move-only value: the old one is dropped.
@@ -293,7 +304,7 @@ export type Tables = {
 
 function emptyTables(): Tables {
     return {
-        types: [:], moves: Set.from([]), declares: Set.from([]), replaces: Set.from([]), temporaries: Set.from([]),
+        types: [:], moves: Set.from([]), fieldMoves: Set.from([]), declares: Set.from([]), replaces: Set.from([]), temporaries: Set.from([]),
         owningMatches: Set.from([]), drops: [:], charLiterals: Set.from([]), mutatingCalls: Set.from([]),
         dropMethods: [:], functionTypes: [:], typeArgs: [:], fieldOrders: [:], toFloat: Set.from([]), toDecimal: Set.from([]),
         variableTypes: [:], methods: [:], displays: [:], templateDisplays: [:], wraps: [:], namedCalls: Set.from([]), opaque: [:]
@@ -332,6 +343,10 @@ type Checker = {
     // The node of the variable at the root of the assignment target being checked: it is not
     // read (`points` in `points[i].x = 1`), or -1.
     writeRoot: int
+    // The object of the method call being checked (`items` in `items.push(x)`), and whether the
+    // variable at its root was unread before its type was checked: a method that changes it does
+    // not read it.
+    receiver: Option[Receiver]
     tables: Tables
     state: ModuleState
     // The id of the first node of the next module parsed.
@@ -419,9 +434,10 @@ function Checker.create(): Checker {
         ids[sum.name] = addType(mut table, sum.name, sum.params, Pending)
     }
 
-    // `Map[K: equatable, V]` and `Set[T: equatable]`.
+    // `Map[K: equatable, take V]` and `Set[T: equatable]`: a map can own move-only values, like a
+    // list its items.
     immut map = addType(mut table, 'Map', 2, MapKind(ParamType(0), ParamType(1)))
-    table[map].constraints = [equatable, unconstrained]
+    table[map].constraints = [equatable, movable]
     immut set = addType(mut table, 'Set', 1, SetKind(ParamType(0)))
     table[set].constraints = [equatable]
 
@@ -459,7 +475,7 @@ function Checker.create(): Checker {
     }
     return {
         table: table, builtins: builtins, modules: [], moduleByPath: [:], stdlib: [:], loading: [], loaded: [],
-        methods: [:], lastArgTypes: [], errors: [], recovered: Set.from([]), builtinArgs: [], typeArgs: None, writeRoot: -1, tables: emptyTables(), state: emptyState(), nextId: 0,
+        methods: [:], lastArgTypes: [], errors: [], recovered: Set.from([]), builtinArgs: [], typeArgs: None, writeRoot: -1, receiver: None, tables: emptyTables(), state: emptyState(), nextId: 0,
         moveOnly: [:], packages: noPackages()
     }
 }
@@ -1911,10 +1927,10 @@ function Checker.resolveType(mut self, written: TypeExpr): Result[Type, string] 
                 resolved.push(self.resolveType(arg)?)
             }
 
-            // `Option[File]` is fine; a user generic type cannot hold a move-only value yet.
+            // `Option[File]` is fine; a generic type holds a move-only value where it says `take`.
             if (id != self.builtins.option and id != self.builtins.result) {
-                self.ensureCopyableArgs(resolved)?
                 immut info = self.table[id]
+                self.ensureCopyableArgs(resolved, info.constraints, info.name)?
                 self.ensureConstraints(resolved, info.constraints, info.name)?
             }
 
@@ -2464,20 +2480,28 @@ function Checker.declareMethod(mut self, statements: Node[], statement: Node): R
         return Err(self.failure(`'${full}' must be declared at the top level of the file that declares '${owner}'`))
     }
 
-    if (isExported(statement)) {
-        return Err(self.failure(`'${full}' does not take 'export': methods are available wherever their type is`))
+    immut exported = isExported(statement)
+
+    // The compiler calls them wherever the value is shown or dropped.
+    if (exported and (name == 'display' or name == 'drop')) {
+        return Err(self.failure(`'${full}' does not take 'export': it runs wherever a '${owner}' is ${if (name == 'drop') { 'dropped' } else { 'shown' }}`))
     }
 
     // The type parameters of the type (`A`, `B` in `type Pair[A, B]`) are visible in its methods,
     // before the method's own.
     mut ownerParams: Option[TypeParam[]] = None
 
+    mut typeExported = false
+
     for each in statements {
         match (unlocated(each).kind) {
             TypeDecl(typeName, typeParams, definition) if (typeName == owner and ownerParams is None) => {
                 match (definition) {
                     Alias(_) => {}
-                    _ => ownerParams = Some(typeParams)
+                    _ => {
+                        ownerParams = Some(typeParams)
+                        typeExported = isExported(each)
+                    }
                 }
             }
             _ => {}
@@ -2492,6 +2516,10 @@ function Checker.declareMethod(mut self, statements: Node[], statement: Node): R
     immut cannotDeclare = `cannot declare '${full}': methods belong to a type with fields or variants declared in the same file`
 
     if (not declaredHere) { return Err(self.failure(cannotDeclare)) }
+
+    if (exported and not typeExported) {
+        return Err(self.failure(`'${full}' cannot be exported: '${owner}' is not (export the type first)`))
+    }
 
     immut id = match (self.state.scopes[self.lastScope()].types.get(owner)) {
         Some(KnownType(NamedType(id, _))) => id
@@ -2590,7 +2618,7 @@ function Checker.declareMethod(mut self, statements: Node[], statement: Node): R
 
     self.methods[`${id} ${name}`] = {
         ty: ty, hasSelf: hasSelf, modes: modes, module: self.state.path, generics: names.length(), typeParams: names,
-        constraints: constraints
+        constraints: constraints, exported: exported
     }
     return Ok()
 }
@@ -2610,6 +2638,15 @@ function Checker.constraints(self, params: TypeParam[]): Result[int[], string] {
     mut result: int[] = []
 
     for param in params {
+        if (param.take) {
+            if (param.constraint is Some) {
+                return Err(self.failure(`'take ${param.name}' cannot have a constraint: a move-only value is neither equatable nor orderable`))
+            }
+
+            result.push(movable)
+            continue
+        }
+
         match (param.constraint) {
             None => result.push(unconstrained)
             Some('equatable') => result.push(equatable)
@@ -2717,7 +2754,7 @@ function unify(pattern: Type, actual: Type, mut generic: Type[]) {
 // Whether `ty` meets `constraint`: a type is equatable when everything it holds is (no functions,
 // no move-only values), and orderable when it is a number, a string or a char.
 function Checker.satisfies(mut self, ty: Type, constraint: int): boolean {
-    if (constraint == unconstrained) { return true }
+    if (constraint <= unconstrained) { return true }
 
     if (constraint == equatable) {
         mut visited: Set[int] = Set.from([])
@@ -2803,11 +2840,14 @@ function Checker.ensureConstraints(mut self, args: Type[], constraints: int[], w
     return Ok()
 }
 
-// Type parameters cannot stand for move-only values yet: a generic function could copy them.
-function Checker.ensureCopyableArgs(mut self, args: Type[]): Result[void, string] {
-    for arg in args {
-        if (self.isMoveOnly(arg)) {
-            return Err(self.failure(`a type parameter cannot be ${self.show(arg)}: type parameters cannot be move-only values yet`))
+// A type parameter stands for a move-only value only when it is declared with `take`: the code of
+// the others may copy their values.
+function Checker.ensureCopyableArgs(mut self, args: Type[], constraints: int[], what: string): Result[void, string] {
+    for i in range(args.length()) {
+        immut takes = i < constraints.length() and constraints[i] == movable
+
+        if (not takes and self.isMoveOnly(args[i])) {
+            return Err(self.failure(`'${what}' cannot take ${self.show(args[i])}, a move-only value: its type parameter would need 'take' ('[take T]'), so that its code moves the value rather than copying it`))
         }
     }
 
@@ -2912,7 +2952,7 @@ function Checker.checkGenericCall(mut self, signature: Type, initial: Type[], co
         if (mode == 'borrow') { self.noteTemporary(arg, actual) }
     }
 
-    self.ensureCopyableArgs(generic)?
+    self.ensureCopyableArgs(generic, constraints, what)?
     self.ensureConstraints(generic, constraints, what)?
     self.typeArgs = Some(generic)
     return Ok(substitute(parts.returns, generic))
@@ -2974,6 +3014,9 @@ function Checker.moveOnlyIn(self, ty: Type, mut visited: Set[int]): boolean {
     }
 
     if (self.methods.has(`${parts.id} drop`)) { return true }
+
+    // `[take T]`, in the generic code: what it stands for may be move-only.
+    if (self.table[parts.id].kind == ParamKind(movable)) { return true }
 
     for arg in parts.args {
         if (self.moveOnlyIn(arg, mut visited)) { return true }
@@ -3044,7 +3087,7 @@ function Checker.consume(mut self, value: Node, ty: Type): Result[void, string] 
 
     match (node.kind) {
         Name(name) => return self.moveVariable(value, name, ty)
-        Member(_, _) => return Err(self.failure(`a value of type ${self.show(ty)} cannot be copied out of a field or an element (it is move-only)`))
+        Member(object, field) => return self.moveField(value, object, field, ty)
         IndexNode(_, _) => return Err(self.failure(`a value of type ${self.show(ty)} cannot be copied out of a field or an element (it is move-only)`))
         If(_, _, _) => {}
         Match(_, _) => {}
@@ -3084,6 +3127,53 @@ function hasVariableTail(node: Node): boolean {
 }
 
 // Moves the value out of the variable `name` (read by `node`).
+// `box.value` moved out of `box`, a variable that owns its value: `box` is moved, and its other
+// fields are dropped. Not out of a value of a type with `drop`, which runs on the whole value.
+function Checker.moveField(mut self, value: Node, object: Node, field: string, ty: Type): Result[void, string] {
+    immut copied = `a value of type ${self.show(ty)} cannot be copied out of a field or an element (it is move-only)`
+
+    immut name = match (unlocated(object).kind) {
+        Name(found) => found
+        _ => return Err(self.failure(`${copied}; it can be moved out of a variable that owns the value it is in ('${field}' of a 'take' parameter or a local variable)`))
+    }
+    immut symbol = match (self.lookup(name)) {
+        Some(found) if (found.kind == ValueSymbol) => found
+        _ => return Err(self.failure(copied))
+    }
+
+    match (namedParts(symbol.ty)) {
+        Some(parts) => {
+            if (self.methods.has(`${parts.id} drop`)) {
+                return Err(self.failure(`'${field}' cannot be moved out of '${name}': '${self.show(symbol.ty)}' has a 'drop', which runs on the whole value`))
+            }
+        }
+        None => return Err(self.failure(copied))
+    }
+
+    // The fields of a shape (those of a variant depend on which one it is).
+    immut shape = match (symbol.ty) {
+        NamedType(id, _) => match (self.table[id].kind) {
+            ShapeKind(_) => true
+            _ => false
+        }
+        _ => false
+    }
+
+    if (not shape) { return Err(self.failure(copied)) }
+
+    match (symbol.borrowed) {
+        Some(borrowed) => {
+            immut taken = if (name == 'self') { "'take self'" } else { `'take ${name}'` }
+            return Err(self.failure(`'${field}' cannot be moved out of '${name}': it is ${borrowed}, which only borrows its value (to move what it holds, declare it ${taken})`))
+        }
+        None => {}
+    }
+
+    self.moveVariable(object, name, symbol.ty)?
+    self.tables.fieldMoves.add(nodeId(value))
+    return Ok()
+}
+
 function Checker.moveVariable(mut self, node: Node, name: string, ty: Type): Result[void, string] {
     immut symbol = match (self.lookup(name)) {
         Some(symbol) => symbol
@@ -3368,6 +3458,20 @@ function Checker.statementType(mut self, node: Node, expected: Option[Type]): Re
         }
         ExternDecl(_, _, _, _, _) => return Ok(VoidType)
         FunctionDecl(name, None, typeParams, params, returns, body) => {
+            // A function declared inside another is a closure, as an anonymous function is.
+            if (self.state.functionScopes.length() > 0) {
+                if (typeParams.length() > 0) {
+                    return Err(self.failure(`'${name}' is declared inside a function, so it cannot have type parameters: declare it at the top level`))
+                }
+
+                for param in params {
+                    if (param.isMut or param.isTake) {
+                        immut keyword = if (param.isMut) { 'mut' } else { 'take' }
+                        return Err(self.failure(`'${name}' is declared inside a function, so it cannot have '${keyword}' parameters ('${param.name}'): declare it at the top level`))
+                    }
+                }
+            }
+
             mut signature = VoidType
 
             match (self.state.scopes[self.lastScope()].vars.get(name)) {
@@ -3762,6 +3866,91 @@ function cannotChange(name: string, receiver: Option[string]): string {
 // What can be passed as `mut`, or a `mut self` method called on (`receiver` is the method): a
 // `mut` variable, or a field or an element of one. Returns its type.
 function Checker.checkMutPlace(mut self, place: Node, receiver: Option[string]): Result[Type, string] {
+    if (receiver is None) { return self.checkMutPlaceIn(place, receiver) }
+
+    // A method that changes the value (`items.push(x)`) changes the variable at its root, like an
+    // assignment, rather than reading it; one that also gives a value reads it (`noteResultRead`).
+    immut root = targetRoot(place)
+    immut saved = self.writeRoot
+
+    match (root) {
+        Some(node) => self.writeRoot = nodeId(node)
+        None => {}
+    }
+
+    immut checked = self.checkMutPlaceIn(place, receiver)
+    self.writeRoot = saved
+
+    match (root) {
+        Some(node) => {
+            match (unlocated(node).kind) {
+                Name(name) => {
+                    // Its type was checked before, which read it: it was not.
+                    match (self.receiver) {
+                        Some(noted) if (noted.object == nodeId(place) and noted.name == name) => {
+                            match (noted.unread) {
+                                Some(unread) => {
+                                    match (self.scopeOf(name)) {
+                                        Some(index) => self.state.scopes[index].unread[name] = unread
+                                        None => {}
+                                    }
+                                }
+                                None => {}
+                            }
+                        }
+                        _ => {}
+                    }
+
+                    self.receiver = None
+                    self.noteChange(name)
+                }
+                _ => {}
+            }
+        }
+        None => {}
+    }
+
+    return checked
+}
+
+// Whether the variable at the root of the object of a method call is unread, before checking its
+// type reads it (see `receiver`).
+function Checker.noteReceiver(mut self, object: Node) {
+    self.receiver = None
+
+    match (targetRoot(object)) {
+        Some(node) => {
+            match (unlocated(node).kind) {
+                Name(name) => {
+                    immut unread = match (self.scopeOf(name)) {
+                        Some(index) => self.state.scopes[index].unread.get(name)
+                        None => None
+                    }
+                    self.receiver = Some({ object: nodeId(object), name: name, unread: unread })
+                }
+                _ => {}
+            }
+        }
+        None => {}
+    }
+}
+
+// A method that changes the value it is called on and gives a value (`items.pop()`) reads it.
+function Checker.noteResultRead(mut self, object: Node, returned: Type) {
+    if (returned == VoidType) { return }
+
+    match (targetRoot(object)) {
+        Some(node) => {
+            match (unlocated(node).kind) {
+                Name(name) => self.noteRead(name)
+                _ => {}
+            }
+        }
+        None => {}
+    }
+}
+
+function Checker.checkMutPlaceIn(mut self, place: Node, receiver: Option[string]): Result[Type, string] {
     immut node = unlocated(place)
 
     match (node.kind) {
@@ -3777,7 +3966,7 @@ function Checker.checkMutPlace(mut self, place: Node, receiver: Option[string]):
             }
 
             // Given to a function (which may read it): read.
-            self.noteRead(name)
+            if (receiver is None) { self.noteRead(name) }
             self.ensureNotCaptured(name)?
             self.ensureNotMoved(name)?
 
@@ -4584,6 +4773,8 @@ function Checker.checkVariantTest(mut self, left: Node, right: Node): Result[Opt
         None => return Ok(None)
     }
     immut leftType = self.checkValue(left, None)?
+    // `make() is Some`: a move-only value checked in place is dropped after.
+    self.noteTemporary(left, leftType)
 
     if (leftType == UnknownType) { return Ok(Some(BooleanType)) }
 
@@ -4868,8 +5059,8 @@ function Checker.checkObject(mut self, entries: ObjectEntry[], expected: Option[
 
                     if (missing.length() > 0) { return Err(self.failure(`missing field(s) ${missing.join(', ')} in ${typeName}`)) }
 
-                    self.ensureCopyableArgs(generic)?
                     immut info = self.table[id]
+                    self.ensureCopyableArgs(generic, info.constraints, info.name)?
                     self.ensureConstraints(generic, info.constraints, info.name)?
                     return Ok(NamedType(id, generic))
                 }
@@ -5001,6 +5192,7 @@ function Checker.checkCall(mut self, node: Node, callee: Node, args: Node[], exp
                 None => {}
             }
 
+            self.noteReceiver(object)
             immut objectType = self.checkValue(object, None)?
 
             match (objectType) {
@@ -5130,6 +5322,20 @@ function Checker.methodName(self, id: int, name: string): string {
     return `${self.table[id].name}.${name}`
 }
 
+// A method of another module is seen only when it is exported.
+function Checker.ensureMethodExported(self, info: MethodInfo, full: string): Result[void, string] {
+    // `display` takes no `export`: a value is shown anywhere.
+    if (info.exported or info.module == self.state.path or full.endsWith('.display')) { return Ok() }
+
+    mut display = info.module
+
+    for loaded in self.loaded {
+        if (loaded.path == info.module) { display = loaded.display }
+    }
+
+    return Err(self.failure(`'${full}' is not exported by '${display}': a method is seen outside its module when it is declared with 'export'`))
+}
+
 // `Person.create('Ana')`
 function Checker.checkAssociatedCall(mut self, node: Node, id: int, name: string, args: Node[], expected: Option[Type]): Result[Type, string] {
     immut full = self.methodName(id, name)
@@ -5137,6 +5343,8 @@ function Checker.checkAssociatedCall(mut self, node: Node, id: int, name: string
         Some(info) => info
         None => return Err(self.failure(`'${full}' is not declared`))
     }
+
+    self.ensureMethodExported(info, full)?
 
     if (info.hasSelf) { return Err(self.failure(`'${full}' takes 'self': call it on a value ('value.${name}(...)')`)) }
 
@@ -5154,12 +5362,21 @@ function Checker.checkAssociatedCall(mut self, node: Node, id: int, name: string
 function Checker.checkMethod(mut self, node: Node, object: Node, id: int, receiverArgs: Type[], name: string, info: MethodInfo, args: Node[], expected: Option[Type]): Result[Type, string] {
     immut full = self.methodName(id, name)
 
+    self.ensureMethodExported(info, full)?
+
     if (not info.hasSelf) { return Err(self.failure(`'${full}' has no 'self': call it on the type ('${full}(...)')`)) }
 
     immut first = modeAt(info.modes, 0)
 
     // `mut self`: the call needs no marker, but the value must be one that can change.
-    if (first == 'mut') { self.checkMutPlace(object, Some(full))? }
+    if (first == 'mut') {
+        self.checkMutPlace(object, Some(full))?
+
+        match (info.ty) {
+            FunctionType(_, returns) => self.noteResultRead(object, returns)
+            _ => {}
+        }
+    }
 
     // `take self`: the value is moved into the method.
     if (first == 'take' and isPlace(object)) {
@@ -5390,6 +5607,8 @@ function Checker.checkListMethod(mut self, callee: Node, object: Node, item: Typ
     if (name != 'indexOf') {
         self.checkMutPlace(object, Some(name))?
         self.tables.mutatingCalls.add(nodeId(callee))
+
+        if (name == 'pop' or name == 'removeAt') { self.noteResultRead(object, IntType) }
     }
 
     immut count = match (name) {
@@ -5628,6 +5847,11 @@ function Checker.checkCollectionMethod(mut self, callee: Node, object: Node, obj
         }
     }
 
+    // `get` and `values` give copies of the values, which a move-only value has none of.
+    if (isMap and (name == 'get' or name == 'values') and self.isMoveOnly(value)) {
+        return Err(self.failure(`'${name}' gives copies of the values, and ${self.show(value)} is move-only: use 'map[key]' in place, or take it out with 'remove'`))
+    }
+
     immut mutating = name == 'remove' or (not isMap and name == 'add')
     mut params: Type[] = []
     mut returned = VoidType
@@ -5663,6 +5887,7 @@ function Checker.checkCollectionMethod(mut self, callee: Node, object: Node, obj
     if (mutating) {
         self.checkMutPlace(object, Some(name))?
         self.tables.mutatingCalls.add(nodeId(callee))
+        self.noteResultRead(object, returned)
     }
 
     immut argTypes = self.checkArgs(params, args)?

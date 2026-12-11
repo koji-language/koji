@@ -266,7 +266,7 @@ Square(side: decimal)
 Dot
 }
 
-function Shape.area(self): decimal {
+export function Shape.area(self): decimal {
 return match (self) {
 Circle(radius) => 3.0 * radius * radius
 Square(side) => side * side

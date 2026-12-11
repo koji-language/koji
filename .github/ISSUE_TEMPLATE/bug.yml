@@ -12,7 +12,7 @@ body:
     attributes:
       label: Version
       description: What `kojic version` prints.
-      placeholder: kojic 0.4.1
+      placeholder: kojic 0.5.0
     validations:
       required: true
   - type: dropdown

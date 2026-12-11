@@ -23,6 +23,9 @@ for argument in system.args() {
 
         texts.push(text)
     }
+
+    // Kept until here, the peak of the phase.
+    if (texts.length() != 100000) { print('lost texts') }
 }
 
 immut status = match (file.open('/proc/self/status', file.Read)) {

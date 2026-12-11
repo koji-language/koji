@@ -261,7 +261,7 @@ A type can declare `function Type.drop(mut self)`, which runs by itself when a v
 
 ### Rules
 
--   Methods are declared at the top level of the file that declares the type, and take no `export`: they are available wherever the type is (`import { Point } from 'geometry.kj'` then `Point.origin()`, or `geometry.Point.origin()`).
+-   Methods are declared at the top level of the file that declares the type. Like everything in a module, they are private to it unless declared with `export`, which needs the type to be exported too: `export function Point.origin(): Point` is seen wherever the type is (`import { Point } from 'geometry.kj'` then `Point.origin()`, or `geometry.Point.origin()`). `display` and `drop` take no `export`: they run wherever a value of the type is shown or dropped.
 -   A method cannot have the same name as a field of its type.
 -   A method with `self` is called on a value (`person.greet()`), and an associated function on the type (`Person.create()`); the other way around is an error.
 

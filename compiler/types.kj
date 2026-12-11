@@ -31,12 +31,15 @@ export type Type = {
 }
 
 // What a type parameter requires of its type argument; each level includes the previous one.
+// `movable` (`[take T]`) requires nothing, and also takes a move-only value.
+export immut movable = -1
 export immut unconstrained = 0
 export immut equatable = 1
 export immut orderable = 2
 
 export function constraintName(constraint: int): string {
     return match (constraint) {
+        -1 => 'take'
         0 => 'unconstrained'
         1 => 'equatable'
         _ => 'orderable'

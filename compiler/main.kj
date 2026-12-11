@@ -22,7 +22,7 @@ import { format } from 'format.kj'
 import { initModule, addModule, updateModules } from 'packages.kj'
 
 // The version of Koji: of the language, its standard library and this compiler.
-immut version = '0.4.1'
+immut version = '0.5.0'
 
 immut usage = [
     `kojic ${version} - the Koji programming language (the compiler written in Koji)`,

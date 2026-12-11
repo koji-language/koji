@@ -35,7 +35,7 @@ The `system` module gives access to the command line, the environment, the exit 
     sorting.input = 'pear\napple\n'
     sorting.environment['LC_ALL'] = 'C'
 
-    match (sorting.output()) {
+    match (sorting.capture()) {
         Ok(result) => print(result.stdout)
         Err(error) => print(error)
     }
@@ -92,14 +92,14 @@ The `system` module gives access to the command line, the environment, the exit 
 ## The `Command` Type
 
 -   `program: string`, `args: string[]`: the program and its arguments.
--   `input: string`: what `output()` gives it on its standard input (empty: nothing, as `capture`).
+-   `input: string`: what `capture()` gives it on its standard input (empty: nothing, as the function `capture`).
 -   `directory: string`: its current directory (`''`: that of this program).
 -   `environment: Map[string, string]`: variables set in its environment, over those of this program.
 -   `cleared: boolean`: when `true`, its environment has only the variables of `environment`.
 
 Its methods run it:
 
--   `output() -> Result[Output, SystemError]`: like `capture`, with its input written to it while what it prints is read (a program that stops reading its input does not stop this one).
+-   `capture() -> Result[Output, SystemError]`: like the function `capture`, with its input written to it while what it prints is read (a program that stops reading its input does not stop this one).
 -   `run() -> Result[int, SystemError]`: like `run`, with the terminal of this program.
 
 ## The `Output` Type

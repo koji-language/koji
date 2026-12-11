@@ -1,12 +1,86 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (preview)
 
-### The language
+A preview of Koji whose generic code can own resources: a type parameter declared `[take T]`
+accepts move-only values (files, types with `drop`), and a map can hold them, as a list could. The
+methods of a module are now private unless exported, as everything else in it, and the names of
+the standard library follow those of the language. Expect breaking changes before 1.0: this one
+has three (below).
+
+### Getting it
+
+Download the package of your platform below, unpack it and put its directory on your `PATH`:
+
+| Platform | Package |
+| --- | --- |
+| Linux, x86-64 | `koji-0.5.0-linux-x64.tar.gz` |
+| Linux, arm64 | `koji-0.5.0-linux-arm64.tar.gz` |
+| macOS, Apple silicon | `koji-0.5.0-macos-arm64.tar.gz` |
+| macOS, Intel | `koji-0.5.0-macos-x64.tar.gz` |
+| Windows, x86-64 | `koji-0.5.0-windows-x64.zip` |
+
+`SHA256SUMS` has the checksums of the packages. For VS Code, the extension
+[Koji](https://marketplace.visualstudio.com/items?itemName=koji-language.koji) (also on
+[Open VSX](https://open-vsx.org/extension/koji-language/koji)) colors the code and runs the
+language server of `kojic`.
+
+### Breaking changes
+
+-   **A method is private to its module unless declared with `export`,** as everything else in a
+    module is: `export function Point.origin(): Point`. Modules that export types now mark the
+    methods others use, and keep their helpers to themselves (the standard library had
+    `group.finish()` and `regex.noTables()` in sight). `display` and `drop` take no `export`: they
+    run wherever a value is shown or dropped.
+-   **Names of the standard library.** In `json`, the variant `Bool` is `Boolean` and `asBool` is
+    `asBoolean`, as the type `boolean` is named. In `system`, the method `output()` of a `Command`
+    is `capture()`, as the function `capture` that it runs.
+-   **Calling a method that changes a variable (`seen.push(name)`) is not reading it,** as the rule
+    of unread variables says: a list filled and never read is an error. A method that also gives a
+    value (`items.pop()`) reads it.
+
+### Move-only values in generic code
+
+-   A type parameter declared `[take T]` accepts move-only values: `type Box[take T]`,
+    `function keep[take T](take value: T): T`. Its code moves a `T`, never copies it. Without
+    `take`, `Box[file.File]` says that the parameter needs it, rather than that type parameters
+    cannot be move-only values yet.
+-   A map can hold move-only values, as a list can: `map[key]` uses one in place and `remove` takes
+    it out (`get` and `values`, which copy, are errors for them).
+-   A field can be moved out of a variable that owns its value (`immut left = pair.left`); the
+    variable cannot be used after it, and its other fields are dropped there. Not when the type has
+    a `drop`, which runs on the whole value.
+
+### The standard library
 
 -   `text.bytes()` gives the bytes of a string in UTF-8, and `bytes.text()` the string of a list of
     bytes: a `Result[string, TextError]`, whose `InvalidUtf8(at)` says where the bytes stop being
     UTF-8. `hash` uses them in place of the encoding it wrote itself.
+-   `hash.sha256Bytes` and `hash.sha512Bytes` give the digests of bytes, as SHA-3 and SHAKE did.
+
+### The compiler
+
+-   A function declared inside another can call itself, and a type can be declared inside a
+    function, rather than stopping the compiler with "not supported". A nested function, like an
+    anonymous one, cannot have `mut` or `take` parameters nor type parameters, which the checker
+    now says.
+-   A nested function can use the variables around the function it is declared in, and `?` can wrap
+    an error in a type of another module, rather than stopping the compiler with "not supported".
+-   What the checker accepts and the compiler cannot compile is reported as a bug of the compiler,
+    rather than "not supported by 'kojic build' yet (use 'kojic run')": both compile the same way.
+-   The reserved words `async`, `await`, `default` and `fallthrough` give errors that point to what
+    Koji has instead (tasks of ordinary code, `wait()`, the wildcard `_`); used as a name, each of
+    them (and `var`, `const` and `let`) says it is a reserved word.
+
+### Fixes
+
+-   Assigning to an item of a list, a field or a value of a map (`pool.main = open('b')`) drops the
+    move-only value it replaces, as assigning to a variable does: the old value was never dropped.
+-   `make() is Some` drops the move-only value that `make()` gave, which was never dropped.
+
+### Feedback
+
+Issues and ideas are welcome at https://github.com/koji-language/koji/issues.
 
 ## 0.4.1 (preview)
 

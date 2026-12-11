@@ -173,7 +173,7 @@ export function group[R](body: (Group) => R): R {
 }
 
 // Starts a task that runs `work`, in this group: it runs when the current task waits.
-function Group.spawn[T](self, work: () => T): Task[T] {
+export function Group.spawn[T](self, work: () => T): Task[T] {
     immut tasks = self
     tasks.guard.take()
 
@@ -214,7 +214,7 @@ function Task.finish(self, value: T) {
 }
 
 // Waits for the task to end: what its function returned.
-function Task.wait(self): T {
+export function Task.wait(self): T {
     self.guard.take()
 
     while (self.result.get() is None) {
@@ -231,7 +231,7 @@ function Task.wait(self): T {
 }
 
 // Whether the task has ended.
-function Task.done(self): boolean {
+export function Task.done(self): boolean {
     self.guard.take()
     immut ended = self.result.get() is Some
     self.guard.give()
@@ -310,7 +310,7 @@ function maxOf(a: int, b: int): int {
 
 // Sends a value, after waiting for room for it (and with a capacity of 0, until it is received). A
 // channel that is closed takes no value: it panics.
-function Channel.send(self, value: T) {
+export function Channel.send(self, value: T) {
     immut room = self.places.length()
     self.guard.take()
 
@@ -348,7 +348,7 @@ function Channel.send(self, value: T) {
 }
 
 // The next value, after waiting for one: `None` when the channel is closed and has no values left.
-function Channel.receive(self): Option[T] {
+export function Channel.receive(self): Option[T] {
     self.guard.take()
 
     while (self.at(ringCount) == 0 and self.at(ringClosed) == 0) {
@@ -386,7 +386,7 @@ function Channel.receive(self): Option[T] {
 
 // Closes the channel: it takes no more values, and once its values are received, `receive` gives
 // `None`.
-function Channel.close(self) {
+export function Channel.close(self) {
     self.guard.take()
     if (self.at(ringClosed) == 1) {
         self.guard.give()
@@ -423,7 +423,7 @@ export function shared[T](value: T): Shared[T] {
 }
 
 // The value.
-function Shared.get(self): T {
+export function Shared.get(self): T {
     self.guard.take()
     immut value = self.value.get()
     self.guard.give()
@@ -431,14 +431,14 @@ function Shared.get(self): T {
 }
 
 // Gives it a new value.
-function Shared.set(self, value: T) {
+export function Shared.set(self, value: T) {
     self.acquire('set')
     self.release(value)
 }
 
 // Gives it the value `change` returns for its value, which no other task changes meanwhile: the
 // new value. The function runs without the lock (it may wait), the shared value owned by the task.
-function Shared.update(self, change: (T) => T): T {
+export function Shared.update(self, change: (T) => T): T {
     immut changed = change(self.acquire('update'))
     self.release(changed)
     return changed

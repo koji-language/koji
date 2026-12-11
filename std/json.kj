@@ -4,7 +4,7 @@
 // written (rounded beyond 34 significant digits).
 export type Json = {
     Null
-    Bool(value: boolean)
+    Boolean(value: boolean)
     Int(value: int)
     Decimal(value: decimal)
     String(value: string)
@@ -134,9 +134,9 @@ function Parser.value(mut self): Result[Json, Failure] {
 
     if (c == '"') { return Ok(String(self.string()?)) }
 
-    if (c == 't') { return self.literal('true', Bool(true)) }
+    if (c == 't') { return self.literal('true', Boolean(true)) }
 
-    if (c == 'f') { return self.literal('false', Bool(false)) }
+    if (c == 'f') { return self.literal('false', Boolean(false)) }
 
     if (c == 'n') { return self.literal('null', Null) }
 
@@ -392,7 +392,7 @@ export function stringify(value: Json): string {
 function write(value: Json, mut out: string) {
     match (value) {
         Null => out += 'null'
-        Bool(flag) => out += string(flag)
+        Boolean(flag) => out += string(flag)
         Int(number) => out += string(number)
         Decimal(number) => {
             immut text = string(number)
@@ -494,9 +494,9 @@ export function asDecimal(value: Json): Option[decimal] {
     }
 }
 
-export function asBool(value: Json): Option[boolean] {
+export function asBoolean(value: Json): Option[boolean] {
     return match (value) {
-        Bool(flag) => Some(flag)
+        Boolean(flag) => Some(flag)
         _ => None
     }
 }

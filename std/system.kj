@@ -187,7 +187,7 @@ function leave(code: int) {
 export type Command = {
     program: string
     args: string[]
-    // What it reads on its standard input (with `output`; empty: nothing).
+    // What it reads on its standard input (with `capture`; empty: nothing).
     input: string
     // Its current directory ('': that of this program).
     directory: string
@@ -202,13 +202,13 @@ export function command(program: string, args: string[]): Command {
 }
 
 // Runs the command with the terminal of this program and waits for it: its exit code.
-function Command.run(self): Result[int, SystemError] {
+export function Command.run(self): Result[int, SystemError] {
     immut started = spawn(self, false)?
     return Ok(wait(started.pid))
 }
 
 // Runs the command, gives it its input, and keeps what it prints.
-function Command.output(self): Result[Output, SystemError] {
+export function Command.capture(self): Result[Output, SystemError] {
     immut started = spawn(self, true)?
     immut printed = readBoth(started.stdout, started.stderr, started.stdin, self.input)
     immut status = wait(started.pid)
@@ -222,7 +222,7 @@ export function run(program: string, args: string[]): Result[int, SystemError] {
 
 // Runs `command` and keeps what it prints (it reads nothing).
 export function capture(program: string, args: string[]): Result[Output, SystemError] {
-    return command(program, args).output()
+    return command(program, args).capture()
 }
 
 // A program started, with the pipes of its outputs when they are kept, and of its input when it

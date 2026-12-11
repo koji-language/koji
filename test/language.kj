@@ -131,7 +131,7 @@ test 'stdlib_https' {
     function openssl(args: string[]): boolean {
         mut command = system.command('openssl', args)
         command.directory = directory
-        return match (command.output()) {
+        return match (command.capture()) {
             Ok(output) => output.status == 0
             Err(_) => false
         }

@@ -299,9 +299,11 @@ function functionKey(module: int, owner: Option[string], name: string): string {
     }
 }
 
-function Lowerer.unsupported(self, what: string): string {
+// What the checker accepted but the lowering cannot compile: a bug of the compiler, since a program
+// the checker accepts compiles.
+function Lowerer.internalError(self, what: string): string {
     immut location = if (self.line == 0) { self.file } else { `${self.file}:${self.line}` }
-    return `compile error: ${location}: ${what} is not supported by 'kojic build' yet (use 'kojic run')`
+    return `internal compiler error: ${location}: cannot compile ${what}, which the checker accepted: please report it at https://github.com/koji-language/koji/issues`
 }
 
 // Types
@@ -330,13 +332,13 @@ function Lowerer.ty(mut self, ty: Type): Result[Ty, string] {
         }
         NamedType(id, args) => return self.namedTy(id, args)
         VariantType(id, args, _) => return self.namedTy(id, args)
-        UnknownType => return Err(self.unsupported('a value whose type is not known here'))
+        UnknownType => return Err(self.internalError('a value whose type is not known here'))
         ParamType(index) => {
             if (index < self.substitution.length()) { return Ok(self.substitution[index]) }
 
-            return Err(self.unsupported('a type parameter here'))
+            return Err(self.internalError('a type parameter here'))
         }
-        _ => return Err(self.unsupported('this type'))
+        _ => return Err(self.internalError('this type'))
     }
 }
 
@@ -364,7 +366,7 @@ function Lowerer.namedTy(mut self, id: int, args: Type[]): Result[Ty, string] {
                 if (self.typeNames[i] == name) { return Ok(self.substitution[i]) }
             }
 
-            return Err(self.unsupported(`the type parameter '${name}' here`))
+            return Err(self.internalError(`the type parameter '${name}' here`))
         }
         MapKind(_, _) => return Ok(MapTy(self.ty(args[0])?, self.ty(args[1])?))
         SetKind(_) => return Ok(SetTy(self.ty(args[0])?))
@@ -405,9 +407,9 @@ function Lowerer.record(mut self, id: int, args: Type[]): Result[int, string] {
         ShapeKind(fields) => declared.push({ name: None, fields: fields })
         // `Output`: the fields of a built-in object.
         BuiltinKind(fields, methods) if (methods.length() == 0) => declared.push({ name: None, fields: fields })
-        MapKind(_, _) => return Err(self.unsupported('a Map'))
-        SetKind(_) => return Err(self.unsupported('a Set'))
-        _ => return Err(self.unsupported(`the type '${info.name}'`))
+        MapKind(_, _) => return Err(self.internalError('a Map'))
+        SetKind(_) => return Err(self.internalError('a Set'))
+        _ => return Err(self.internalError(`the type '${info.name}'`))
     }
 
     // Registered before its fields: a type can contain itself (`tail: List`).
@@ -535,9 +537,9 @@ function Lowerer.typesNamed(self, name: string): NamedTypes {
 function Lowerer.namedType(mut self, name: string, args: TypeExpr[]): Result[Ty, string] {
     immut found = self.typesNamed(name)
 
-    if (found.first == -1) { return Err(self.unsupported(`the type '${name}'`)) }
+    if (found.first == -1) { return Err(self.internalError(`the type '${name}'`)) }
 
-    if (found.count > 1) { return Err(self.unsupported(`the type '${name}' (declared more than once)`)) }
+    if (found.count > 1) { return Err(self.internalError(`the type '${name}' (declared more than once)`)) }
 
     mut types: Type[] = []
 
@@ -569,14 +571,14 @@ function Lowerer.checkedType(mut self, written: TypeExpr): Result[Type, string] 
 
             immut found = self.typesNamed(name)
 
-            if (found.first == -1) { return Err(self.unsupported(`the type '${name}'`)) }
+            if (found.first == -1) { return Err(self.internalError(`the type '${name}'`)) }
 
             return Ok(NamedType(found.first, []))
         }
         Generic(name, args) => {
             immut found = self.typesNamed(name)
 
-            if (found.first == -1) { return Err(self.unsupported(`the type '${name}'`)) }
+            if (found.first == -1) { return Err(self.internalError(`the type '${name}'`)) }
 
             mut types: Type[] = []
 
@@ -587,7 +589,7 @@ function Lowerer.checkedType(mut self, written: TypeExpr): Result[Type, string] 
             return Ok(NamedType(found.first, types))
         }
         ArrayOf(element) => return Ok(ListType(self.checkedType(element)?))
-        _ => return Err(self.unsupported('this type'))
+        _ => return Err(self.internalError('this type'))
     }
 }
 
@@ -595,7 +597,7 @@ function Lowerer.checkedType(mut self, written: TypeExpr): Result[Type, string] 
 function Lowerer.typeOf(mut self, node: Node): Result[Ty, string] {
     return match (self.tables.types.get(nodeId(node))) {
         Some(ty) => self.ty(ty)
-        None => Err(self.unsupported('this expression'))
+        None => Err(self.internalError('this expression'))
     }
 }
 
@@ -665,7 +667,7 @@ function Lowerer.variable(self, builder: Builder, name: string): Result[Found, s
 
     return match (self.globalNamed(name)) {
         Some(id) => Ok({ place: GlobalPlace(id), ty: self.globals[id].ty })
-        None => Err(self.unsupported(`'${name}'`))
+        None => Err(self.internalError(`'${name}'`))
     }
 }
 
@@ -766,7 +768,7 @@ function externTy(written: string): Ty {
 function Lowerer.externCall(mut self, mut builder: Builder, call: Node, name: string, args: Node[]): Result[Option[Operand], string] {
     immut found = match (self.externNamed(name)) {
         Some(extern) => extern
-        None => return Err(self.unsupported(`the extern function '${name}'`))
+        None => return Err(self.internalError(`the extern function '${name}'`))
     }
     mut values: StdArg[] = []
 
@@ -837,7 +839,7 @@ function Lowerer.loadModule(mut self, path: string, isEntry: boolean): Result[in
 
     immut checked = match (self.checked.get(path)) {
         Some(found) => found
-        None => return Err(self.unsupported(`the module '${path}'`))
+        None => return Err(self.internalError(`the module '${path}'`))
     }
     immut statements = checked.statements
     immut id = self.modules.length()
@@ -940,7 +942,7 @@ function Lowerer.enterImports(mut self, mut builder: Builder, statements: Node[]
         any = true
         immut module = match (self.importTargets.get(nodeId(statement))) {
             Some(module) => module
-            None => return Err(self.unsupported('an import in this place'))
+            None => return Err(self.internalError('an import in this place'))
         }
 
         if (module != -1) { builder.emit(CallIns(None, self.modules[module].init, [], [], 0)) }
@@ -1217,7 +1219,7 @@ function Lowerer.signature(mut self, declaration: Node, id: int): Result[Signatu
     }
     immut ty = match (self.tables.functionTypes.get(nodeId(declaration))) {
         Some(ty) => ty
-        None => return Err(self.unsupported('this function'))
+        None => return Err(self.internalError('this function'))
     }
 
     match (self.ty(ty)?) {
@@ -1231,7 +1233,7 @@ function Lowerer.signature(mut self, declaration: Node, id: int): Result[Signatu
 
             return Ok({ id: id, params: types, writeback: writeback, returns: returns })
         }
-        _ => return Err(self.unsupported('this function'))
+        _ => return Err(self.internalError('this function'))
     }
 }
 
@@ -1267,7 +1269,7 @@ function Lowerer.callee(mut self, key: string, typeArgs: Ty[]): Result[Signature
 
     immut generic = match (self.genericFunctions.get(key)) {
         Some(generic) => generic
-        None => return Err(self.unsupported(`'${key}'`))
+        None => return Err(self.internalError(`'${key}'`))
     }
 
     match (self.instances.get(instanceKey(key, typeArgs))) {
@@ -1884,13 +1886,16 @@ function Lowerer.lambda(mut self, mut builder: Builder, node: Node, params: Para
 function Lowerer.closure(mut self, mut builder: Builder, closureType: Ty, params: Param[], body: Node, name: string): Result[Operand, string] {
     immut parts = match (functionParts(closureType)) {
         Some(parts) => parts
-        None => return Err(self.unsupported('this function'))
+        None => return Err(self.internalError('this function'))
     }
+    immut own = name
     mut names: string[] = []
     identifiers(body, mut names)
     names.sort()
     mut captures: Capture[] = []
     mut previous = ''
+    // A nested function that calls itself: its name, inside it, is the closure being called.
+    mut recursive = false
 
     for name in names {
         if (name == previous) { continue }
@@ -1903,6 +1908,11 @@ function Lowerer.closure(mut self, mut builder: Builder, closureType: Ty, params
         }
 
         if (isParam) { continue }
+
+        if (name == own) {
+            recursive = true
+            continue
+        }
 
         match (builder.lookup(name)) {
             Some(LocalVar(id)) => captures.push({ name: name, local: id })
@@ -1934,6 +1944,14 @@ function Lowerer.closure(mut self, mut builder: Builder, closureType: Ty, params
         immut local = inner.local(fields[field].ty, Some(fields[field].name))
         inner.emit(FieldGetIns(local, LocalOp(environmentLocal), field))
         inner.declare(fields[field].name, LocalVar(local))
+    }
+
+    // After the parameters, which are the first locals.
+    if (recursive) {
+        immut itself = inner.local(closureType, Some(own))
+        immut captured = if (captures.length() > 0) { Some(LocalOp(environmentLocal)) } else { None }
+        inner.emit(MakeClosureIns(itself, id, captured))
+        inner.declare(own, LocalVar(itself))
     }
 
     inner.pushScope()
@@ -1971,7 +1989,7 @@ function Lowerer.closure(mut self, mut builder: Builder, closureType: Ty, params
 function Lowerer.functionValue(mut self, mut builder: Builder, key: string, typeArgs: Ty[], name: string): Result[Operand, string] {
     immut signature = self.callee(key, typeArgs)?
 
-    if (true in signature.writeback) { return Err(self.unsupported("a function with 'mut' parameters used as a value")) }
+    if (true in signature.writeback) { return Err(self.internalError("a function with 'mut' parameters used as a value")) }
 
     mut wrapper = 0
 
@@ -2016,7 +2034,7 @@ function Lowerer.functionValue(mut self, mut builder: Builder, key: string, type
 function Lowerer.callClosure(mut self, mut builder: Builder, callee: Node, args: Node[]): Result[Option[Operand], string] {
     immut parts = match (functionParts(self.typeIn(builder, callee)?)) {
         Some(parts) => parts
-        None => return Err(self.unsupported('this call'))
+        None => return Err(self.internalError('this call'))
     }
     immut closure = self.value(mut builder, callee)?
     mut values: Operand[] = []
@@ -2105,11 +2123,11 @@ function Lowerer.statement(mut self, mut builder: Builder, node: Node): Result[v
                 if (param.isMut or param.isTake) { simple = false }
             }
 
-            if (not simple) { return Err(self.unsupported('a nested function')) }
+            if (not simple) { return Err(self.internalError('a nested function')) }
 
             immut ty = match (self.tables.functionTypes.get(nodeId(node))) {
                 Some(ty) => ty
-                None => return Err(self.unsupported('a nested function'))
+                None => return Err(self.internalError('a nested function'))
             }
             immut closureType = self.ty(ty)?
             immut closure = self.closure(mut builder, closureType, params, body, name)?
@@ -2118,11 +2136,8 @@ function Lowerer.statement(mut self, mut builder: Builder, node: Node): Result[v
             builder.declare(name, LocalVar(local))
             return Ok()
         }
-        TypeDecl(_, _, _) => {
-            if (self.atTopLevel(builder)) { return Ok() }
-
-            return Err(self.unsupported('a type declared inside a block'))
-        }
+        // Its records come from the table of the checker, wherever it is declared.
+        TypeDecl(_, _, _) => return Ok()
         // Hoisted to the start of the block (`enterImports`).
         ImportModule(_, _) => return Ok()
         ImportNames(_, _) => return Ok()
@@ -2135,7 +2150,7 @@ function Lowerer.statement(mut self, mut builder: Builder, node: Node): Result[v
             if (self.atTopLevel(builder)) {
                 immut id = match (self.globalNamed(name)) {
                     Some(id) => id
-                    None => return Err(self.unsupported(`'${name}'`))
+                    None => return Err(self.internalError(`'${name}'`))
                 }
                 builder.declare(name, GlobalVar(id))
                 place = GlobalPlace(id)
@@ -2200,7 +2215,7 @@ function Lowerer.statement(mut self, mut builder: Builder, node: Node): Result[v
             return self.forList(mut builder, variable, iterable, body)
         }
         Break => {
-            if (builder.loops.length() == 0) { return Err(self.unsupported("'break' outside a loop")) }
+            if (builder.loops.length() == 0) { return Err(self.internalError("'break' outside a loop")) }
 
             immut loop = builder.loops[builder.loops.length() - 1]
             builder.dropOwned(loop.depth, false)
@@ -2208,7 +2223,7 @@ function Lowerer.statement(mut self, mut builder: Builder, node: Node): Result[v
             return Ok()
         }
         Continue => {
-            if (builder.loops.length() == 0) { return Err(self.unsupported("'continue' outside a loop")) }
+            if (builder.loops.length() == 0) { return Err(self.internalError("'continue' outside a loop")) }
 
             immut loop = builder.loops[builder.loops.length() - 1]
             builder.dropOwned(loop.depth, false)
@@ -2325,7 +2340,7 @@ function Lowerer.rangeLoop(mut self, mut builder: Builder, args: Node[], variabl
             end = values[1]
             step = values[2]
         }
-        _ => return Err(self.unsupported("this call of 'range'"))
+        _ => return Err(self.internalError("this call of 'range'"))
     }
 
     builder.emit(RangeCheckIns(step, self.line))
@@ -2385,7 +2400,7 @@ function Lowerer.forList(mut self, mut builder: Builder, variable: string, itera
             listType = ListTy(CharTy)
             value = self.required(self.coreCall(mut builder, 'chars', [iterable])?)?
         }
-        _ => return Err(self.unsupported("a 'for' loop over this value"))
+        _ => return Err(self.internalError("a 'for' loop over this value"))
     }
 
     immut element = itemOf(listType)
@@ -2423,11 +2438,11 @@ function Lowerer.placeType(mut self, builder: Builder, node: Node): Result[Ty, s
             return match (self.placeType(builder, target)?) {
                 ListTy(item) => Ok(item)
                 MapTy(_, value) => Ok(value)
-                _ => Err(self.unsupported('assigning to an item of this value'))
+                _ => Err(self.internalError('assigning to an item of this value'))
             }
         }
         Member(object, name) => return Ok(self.field(builder, object, name)?.ty)
-        _ => return Err(self.unsupported('assigning to this value'))
+        _ => return Err(self.internalError('assigning to this value'))
     }
 }
 
@@ -2445,7 +2460,7 @@ function Lowerer.field(mut self, builder: Builder, object: Node, name: string): 
     }
     immut record = match (self.typeIn(builder, object)?) {
         RecordTy(record) => record
-        _ => return Err(self.unsupported('this member'))
+        _ => return Err(self.internalError('this member'))
     }
     immut variants = self.records[record].variants
     mut chosen: Option[IrVariant] = None
@@ -2473,7 +2488,7 @@ function Lowerer.field(mut self, builder: Builder, object: Node, name: string): 
         None => {}
     }
 
-    return Err(self.unsupported(`the member '${name}'`))
+    return Err(self.internalError(`the member '${name}'`))
 }
 
 // A constructor call found in an expression: the variant's name and the arguments.
@@ -2557,7 +2572,7 @@ function Lowerer.objectLiteral(mut self, mut builder: Builder, entries: ObjectEn
             }
         }
 
-        if (index == -1) { return Err(self.unsupported(`the field '${entry.key}'`)) }
+        if (index == -1) { return Err(self.internalError(`the field '${entry.key}'`)) }
 
         immut value = self.valueOf(mut builder, entry.value, fields[index].ty)?
         // Kept in a local: a later field could change the variable it reads.
@@ -2571,7 +2586,7 @@ function Lowerer.objectLiteral(mut self, mut builder: Builder, entries: ObjectEn
     for value in values {
         match (value) {
             Some(operand) => operands.push(operand)
-            None => return Err(self.unsupported('an object without every field'))
+            None => return Err(self.internalError('an object without every field'))
         }
     }
 
@@ -2605,7 +2620,7 @@ function Lowerer.target(mut self, mut builder: Builder, node: Node): Result[Targ
             record.path.push(FieldStep(found.index))
             return Ok(record)
         }
-        _ => return Err(self.unsupported('changing this value'))
+        _ => return Err(self.internalError('changing this value'))
     }
 }
 
@@ -2673,11 +2688,20 @@ function Lowerer.assign(mut self, mut builder: Builder, node: Node, target: Node
             return Ok()
         }
         IndexNode(container, index) => {
+            immut replaces = self.tables.replaces.has(nodeId(node))
+
             match (self.placeType(builder, container)?) {
                 MapTy(keyType, _) => {
                     immut map = self.target(mut builder, container)?
                     immut key = self.key(mut builder, index, keyType)?
                     immut newValue = self.required(self.assignedValue(mut builder, op, target, targetType, value)?)?
+
+                    if (replaces) {
+                        mut old = map
+                        old.path.push(KeyStep(key))
+                        self.dropReplaced(mut builder, old, targetType, Some(key))?
+                    }
+
                     builder.emit(MapSetIns(map, key, Some(newValue), self.line))
                     return Ok()
                 }
@@ -2687,6 +2711,13 @@ function Lowerer.assign(mut self, mut builder: Builder, node: Node, target: Node
             immut list = self.target(mut builder, container)?
             immut position = self.index(mut builder, index)?
             immut newValue = self.required(self.assignedValue(mut builder, op, target, targetType, value)?)?
+
+            if (replaces) {
+                mut old = list
+                old.path.push(IndexStep(position))
+                self.dropReplaced(mut builder, old, targetType, None)?
+            }
+
             builder.emit(ListSetIns(list, position, newValue, self.line))
             return Ok()
         }
@@ -2694,11 +2725,97 @@ function Lowerer.assign(mut self, mut builder: Builder, node: Node, target: Node
             immut found = self.field(builder, object, name)?
             immut record = self.target(mut builder, object)?
             immut newValue = self.required(self.assignedValue(mut builder, op, target, targetType, value)?)?
+
+            if (self.tables.replaces.has(nodeId(node))) {
+                mut old = record
+                old.path.push(FieldStep(found.index))
+                self.dropReplaced(mut builder, old, targetType, None)?
+            }
+
             builder.emit(FieldSetIns(record, found.index, newValue, self.line))
             return Ok()
         }
-        _ => return Err(self.unsupported('assigning to this value'))
+        _ => return Err(self.internalError('assigning to this value'))
     }
+}
+
+// `items[i] = value`, `person.file = value`, `files[name] = value`: the move-only value that the
+// assignment replaces is dropped (for a map, only when the key is there). The value is read at
+// `target`, of type `ty`, without a copy: the set that follows frees it.
+function Lowerer.dropReplaced(mut self, mut builder: Builder, target: Target, ty: Ty, key: Option[Operand]): Result[void, string] {
+    immut runner = match (self.dropFunction(ty)?) {
+        Some(found) => found
+        None => return Ok()
+    }
+    mut done = -1
+
+    match (key) {
+        Some(found) => {
+            immut container = self.readTarget(mut builder, target.root, target.path[..target.path.length() - 1])
+            immut present = self.binary(mut builder, 'MapContains', found, container, BoolTy)
+            immut body = builder.newBlock()
+            done = builder.newBlock()
+            builder.terminate(BranchT(present, body, done))
+            builder.switchTo(body)
+        }
+        None => {}
+    }
+
+    // The path ends in a step: the value read is in a local of its own.
+    match (self.readTarget(mut builder, target.root, target.path)) {
+        LocalOp(old) => builder.emit(DropIns(LocalPlace(old), runner))
+        _ => {}
+    }
+
+    if (done >= 0) {
+        builder.terminate(GotoT(done))
+        builder.switchTo(done)
+    }
+
+    return Ok()
+}
+
+// The value at the end of `path` from `root`, read step by step.
+function Lowerer.readTarget(mut self, mut builder: Builder, root: Place, path: Step[]): Operand {
+    mut ty = match (root) {
+        LocalPlace(id) => builder.locals[id].ty
+        GlobalPlace(id) => self.globals[id].ty
+    }
+    mut current = match (root) {
+        LocalPlace(id) => LocalOp(id)
+        GlobalPlace(id) => GlobalOp(id)
+    }
+
+    for step in path {
+        match (step) {
+            IndexStep(index) => {
+                ty = itemOf(ty)
+                immut dest = builder.local(ty, None)
+                builder.emit(ListGetIns(dest, current, index, self.line))
+                current = LocalOp(dest)
+            }
+            KeyStep(key) => {
+                ty = match (ty) {
+                    MapTy(_, value) => value
+                    _ => VoidTy
+                }
+                immut dest = builder.local(ty, None)
+                builder.emit(MapGetIns(dest, current, key, self.line))
+                current = LocalOp(dest)
+            }
+            FieldStep(field) => {
+                ty = match (ty) {
+                    RecordTy(record) => self.records[record].variants[0].fields[field].ty
+                    _ => VoidTy
+                }
+                immut dest = builder.local(ty, None)
+                builder.emit(FieldGetIns(dest, current, field))
+                current = LocalOp(dest)
+            }
+        }
+    }
+
+    return current
 }
 
 // A value that must be there: an expression of type `void` (`Some(work())`, where the type
@@ -2801,7 +2918,7 @@ function Lowerer.mapLiteral(mut self, mut builder: Builder, entries: Entry[], ty
             keyType = key
             valueType = value
         }
-        _ => return Err(self.unsupported('this map'))
+        _ => return Err(self.internalError('this map'))
     }
 
     mut values: MapEntry[] = []
@@ -2860,7 +2977,7 @@ function Lowerer.convert(mut self, mut builder: Builder, value: Option[Operand],
     match (source) {
         ListTy(_) => {
             match (to) {
-                ListTy(_) if (source != to) => return Err(self.unsupported('converting a list to another type of list'))
+                ListTy(_) if (source != to) => return Err(self.internalError('converting a list to another type of list'))
                 _ => {}
             }
         }
@@ -2917,7 +3034,7 @@ function Lowerer.concat(mut self, mut builder: Builder, left: Operand, right: Op
     return self.binary(mut builder, 'StrConcat', left, right, StrTy)
 }
 
-// What an unsupported expression is, for the error message.
+// What an expression is, for the message of an internal error.
 function describe(node: Node): string {
     return match (node.kind) {
         MapLiteral(_) => 'a map'
@@ -2999,7 +3116,7 @@ function Lowerer.expression(mut self, mut builder: Builder, node: Node): Result[
         ObjectLiteral(entries) => {
             return match (self.typeIn(builder, node)?) {
                 RecordTy(record) => Ok(Some(self.objectLiteral(mut builder, entries, record)?))
-                _ => Err(self.unsupported('an object of this type'))
+                _ => Err(self.internalError('an object of this type'))
             }
         }
         Member(object, name) => return self.member(mut builder, node, object, name)
@@ -3059,7 +3176,7 @@ function Lowerer.expression(mut self, mut builder: Builder, node: Node): Result[
             }
         }
         Call(callee, args) => return self.lowerCall(mut builder, node, callee, args)
-        _ => return Err(self.unsupported(describe(node)))
+        _ => return Err(self.internalError(describe(node)))
     }
 }
 
@@ -3071,7 +3188,7 @@ function Lowerer.member(mut self, mut builder: Builder, node: Node, object: Node
             return match (self.typeIn(builder, node)?) {
                 // `file.Read`: a variant of a type of the module.
                 RecordTy(record) => Ok(Some(self.construct(mut builder, record, name, [])?))
-                _ => Err(self.unsupported(`'${module}.${name}'`))
+                _ => Err(self.internalError(`'${module}.${name}'`))
             }
         }
         None => {}
@@ -3091,18 +3208,56 @@ function Lowerer.member(mut self, mut builder: Builder, node: Node, object: Node
             return match (self.typeIn(builder, node)?) {
                 // `shapes.Dot`: a variant without fields.
                 RecordTy(record) => Ok(Some(self.construct(mut builder, record, name, [])?))
-                _ => Err(self.unsupported(`'${name}' of this module`))
+                _ => Err(self.internalError(`'${name}' of this module`))
             }
         }
         None => {}
     }
 
     immut found = self.field(builder, object, name)?
+
+    if (self.tables.fieldMoves.has(nodeId(node))) { return Ok(Some(self.movedField(mut builder, object, found)?)) }
+
     immut record = self.value(mut builder, object)?
     immut dest = builder.local(found.ty, None)
     builder.emit(FieldGetIns(dest, record, found.index))
     self.dropTemporary(mut builder, object, Some(record))?
     return Ok(Some(LocalOp(dest)))
+}
+
+// A field moved out of the variable `object`, which owns its value: the variable is taken whole
+// (so that it is not dropped again), the field kept, and the other fields dropped.
+function Lowerer.movedField(mut self, mut builder: Builder, object: Node, found: FieldFound): Result[Operand, string] {
+    immut name = match (unlocated(object).kind) {
+        Name(variable) => variable
+        _ => return Err(self.internalError('moving a field out of this value'))
+    }
+    immut variable = self.variable(builder, name)?
+    immut whole = builder.local(variable.ty, None)
+    builder.emit(TakeIns(whole, variable.place))
+    immut dest = builder.local(found.ty, None)
+    builder.emit(FieldGetIns(dest, LocalOp(whole), found.index))
+
+    immut record = match (variable.ty) {
+        RecordTy(record) => record
+        _ => return Err(self.internalError('moving a field out of this value'))
+    }
+    immut fields = self.records[record].variants[0].fields
+
+    for i in range(fields.length()) {
+        if (i == found.index) { continue }
+
+        match (self.dropFunction(fields[i].ty)?) {
+            Some(runner) => {
+                immut other = builder.local(fields[i].ty, None)
+                builder.emit(FieldGetIns(other, LocalOp(whole), i))
+                builder.emit(DropIns(LocalPlace(other), runner))
+            }
+            None => {}
+        }
+    }
+
+    return Ok(LocalOp(dest))
 }
 
 // Indexes, slices, operators and `if`.
@@ -3129,7 +3284,7 @@ function Lowerer.compound(mut self, mut builder: Builder, node: Node): Result[Op
 
             immut element = match (self.typeIn(builder, target)?) {
                 ListTy(item) => item
-                _ => return Err(self.unsupported('indexing this value'))
+                _ => return Err(self.internalError('indexing this value'))
             }
             immut list = self.value(mut builder, target)?
             immut position = self.valueOf(mut builder, index, IntTy)?
@@ -3196,7 +3351,7 @@ function Lowerer.compound(mut self, mut builder: Builder, node: Node): Result[Op
                 }
             }
 
-            if (lowered == '') { return Err(self.unsupported('this operator')) }
+            if (lowered == '') { return Err(self.internalError('this operator')) }
 
             return Ok(Some(self.unary(mut builder, lowered, value, ty)))
         }
@@ -3208,14 +3363,16 @@ function Lowerer.compound(mut self, mut builder: Builder, node: Node): Result[Op
             if (op == 'is') {
                 immut record = match (self.typeIn(builder, left)?) {
                     RecordTy(record) => record
-                    _ => return Err(self.unsupported("'is' on this value"))
+                    _ => return Err(self.internalError("'is' on this value"))
                 }
                 immut variantName = match (unlocated(right).kind) {
                     Name(name) => name
-                    _ => return Err(self.unsupported("'is' with this pattern"))
+                    _ => return Err(self.internalError("'is' with this pattern"))
                 }
                 immut value = self.value(mut builder, left)?
-                return Ok(Some(self.isVariant(mut builder, value, record, variantName)?))
+                immut result = self.isVariant(mut builder, value, record, variantName)?
+                self.dropTemporary(mut builder, left, Some(value))?
+                return Ok(Some(result))
             }
 
             mut leftType = self.typeIn(builder, left)?
@@ -3269,7 +3426,7 @@ function Lowerer.compound(mut self, mut builder: Builder, node: Node): Result[Op
             builder.switchTo(exit)
             return Ok(Some(LocalOp(dest)))
         }
-        _ => return Err(self.unsupported(describe(node)))
+        _ => return Err(self.internalError(describe(node)))
     }
 }
 
@@ -3374,9 +3531,9 @@ function Lowerer.contains(mut self, mut builder: Builder, item: Node, collection
                 return Ok(self.binary(mut builder, 'StrContains', needle, haystack, BoolTy))
             }
 
-            return Err(self.unsupported("'in' with these types"))
+            return Err(self.internalError("'in' with these types"))
         }
-        _ => return Err(self.unsupported("'in' with these types"))
+        _ => return Err(self.internalError("'in' with these types"))
     }
 }
 
@@ -3433,7 +3590,7 @@ function Lowerer.arithmetic(mut self, mut builder: Builder, op: string, left: Op
                     '/' => 'DecimalDiv'
                     '%' => 'DecimalRem'
                     '**' => if (power) { 'DecimalPow' } else { 'DecimalPower' }
-                    _ => return Err(self.unsupported(`'${op}' on decimals`))
+                    _ => return Err(self.internalError(`'${op}' on decimals`))
                 }
                 resultType = DecimalTy
             }
@@ -3458,7 +3615,7 @@ function Lowerer.arithmetic(mut self, mut builder: Builder, op: string, left: Op
                     '^' => 'ByteXor'
                     '<<' => 'ByteShiftLeft'
                     '>>' => 'ByteShiftRight'
-                    _ => return Err(self.unsupported(`'${op}' on bytes`))
+                    _ => return Err(self.internalError(`'${op}' on bytes`))
                 }
                 resultType = ByteTy
             }
@@ -3483,7 +3640,7 @@ function Lowerer.arithmetic(mut self, mut builder: Builder, op: string, left: Op
                     '^' => 'U128Xor'
                     '<<' => 'U128ShiftLeft'
                     '>>' => 'U128ShiftRight'
-                    _ => return Err(self.unsupported(`'${op}' on U128`))
+                    _ => return Err(self.internalError(`'${op}' on U128`))
                 }
                 resultType = U128Ty
             }
@@ -3508,7 +3665,7 @@ function Lowerer.arithmetic(mut self, mut builder: Builder, op: string, left: Op
                     '^' => 'BitXor'
                     '<<' => 'ShiftLeft'
                     '>>' => 'ShiftRight'
-                    _ => return Err(self.unsupported(`'${op}'`))
+                    _ => return Err(self.internalError(`'${op}'`))
                 }
                 resultType = IntTy
             }
@@ -3528,7 +3685,7 @@ function Lowerer.arithmetic(mut self, mut builder: Builder, op: string, left: Op
                         '/' => 'FloatDiv'
                         '%' => 'FloatRem'
                         '**' => 'FloatPow'
-                        _ => return Err(self.unsupported(`'${op}' on floats`))
+                        _ => return Err(self.internalError(`'${op}' on floats`))
                     }
                     resultType = FloatTy
                 }
@@ -3539,7 +3696,7 @@ function Lowerer.arithmetic(mut self, mut builder: Builder, op: string, left: Op
                     match (comparison) {
                         Some(name) => lowered = `StrCompare(${name})`
                         None => {
-                            if (op != '+') { return Err(self.unsupported(`'${op}' on strings`)) }
+                            if (op != '+') { return Err(self.internalError(`'${op}' on strings`)) }
 
                             lowered = 'StrConcat'
                             resultType = StrTy
@@ -3559,26 +3716,26 @@ function Lowerer.arithmetic(mut self, mut builder: Builder, op: string, left: Op
                 CharTy if (rightType == CharTy) => {
                     match (comparison) {
                         Some(name) => lowered = `CharCompare(${name})`
-                        None => return Err(self.unsupported(`'${op}' on chars`))
+                        None => return Err(self.internalError(`'${op}' on chars`))
                     }
                 }
                 BoolTy if (rightType == BoolTy) => {
-                    if (not equality) { return Err(self.unsupported(`'${op}' on booleans`)) }
+                    if (not equality) { return Err(self.internalError(`'${op}' on booleans`)) }
 
                     lowered = `BoolCompare(${comparisonOf(comparison)})`
                 }
                 MapTy(_, _) if (isMapTy(rightType)) => {
-                    if (not equality) { return Err(self.unsupported(`'${op}' on these values`)) }
+                    if (not equality) { return Err(self.internalError(`'${op}' on these values`)) }
 
                     lowered = `MapCompare(${comparisonOf(comparison)})`
                 }
                 SetTy(_) if (isSetTy(rightType)) => {
-                    if (not equality) { return Err(self.unsupported(`'${op}' on these values`)) }
+                    if (not equality) { return Err(self.internalError(`'${op}' on these values`)) }
 
                     lowered = `MapCompare(${comparisonOf(comparison)})`
                 }
                 RecordTy(_) if (isRecordTy(rightType)) => {
-                    if (not equality) { return Err(self.unsupported(`'${op}' on these values`)) }
+                    if (not equality) { return Err(self.internalError(`'${op}' on these values`)) }
 
                     lowered = `RecordCompare(${comparisonOf(comparison)})`
                 }
@@ -3586,13 +3743,13 @@ function Lowerer.arithmetic(mut self, mut builder: Builder, op: string, left: Op
                     if (equality) {
                         lowered = `ListCompare(${comparisonOf(comparison)})`
                     } else {
-                        if (op != '+' or comparison is Some) { return Err(self.unsupported(`'${op}' on lists`)) }
+                        if (op != '+' or comparison is Some) { return Err(self.internalError(`'${op}' on lists`)) }
 
                         lowered = 'ListConcat'
                         resultType = leftType
                     }
                 }
-                _ => return Err(self.unsupported(`'${op}' on these types`))
+                _ => return Err(self.internalError(`'${op}' on these types`))
             }
         }
     }
@@ -3685,7 +3842,7 @@ function Lowerer.moduleCall(mut self, mut builder: Builder, call: Node, module: 
             // A function stored in a top-level variable of another module.
             immut parts = match (functionParts(self.globals[global].ty)) {
                 Some(parts) => parts
-                None => return Err(self.unsupported('this call'))
+                None => return Err(self.internalError('this call'))
             }
             mut values: Operand[] = []
 
@@ -3704,7 +3861,7 @@ function Lowerer.moduleCall(mut self, mut builder: Builder, call: Node, module: 
 
     return match (self.typeIn(builder, call)?) {
         RecordTy(record) => Ok(Some(self.construct(mut builder, record, name, args)?))
-        _ => Err(self.unsupported(`'${name}' of this module`))
+        _ => Err(self.internalError(`'${name}' of this module`))
     }
 }
 
@@ -3719,11 +3876,11 @@ function Lowerer.coreCall(mut self, mut builder: Builder, name: string, args: No
 function Lowerer.kojiCall(mut self, mut builder: Builder, path: string, name: string, args: Node[]): Result[Option[Operand], string] {
     immut module = match (self.moduleIds.get(path)) {
         Some(id) => id
-        None => return Err(self.unsupported(`'${name}'`))
+        None => return Err(self.internalError(`'${name}'`))
     }
     immut key = match (self.modules[module].names.get(name)) {
         Some(FunctionItem(key)) => key
-        _ => return Err(self.unsupported(`'${name}'`))
+        _ => return Err(self.internalError(`'${name}'`))
     }
 
     return self.callWithPlace(mut builder, key, args)
@@ -3734,11 +3891,11 @@ function Lowerer.kojiCall(mut self, mut builder: Builder, path: string, name: st
 function Lowerer.kojiGenericCall(mut self, mut builder: Builder, path: string, name: string, typeArgs: Ty[], args: Node[]): Result[Option[Operand], string] {
     immut module = match (self.moduleIds.get(path)) {
         Some(id) => id
-        None => return Err(self.unsupported(`'${name}'`))
+        None => return Err(self.internalError(`'${name}'`))
     }
     immut key = match (self.modules[module].names.get(name)) {
         Some(FunctionItem(key)) => key
-        _ => return Err(self.unsupported(`'${name}'`))
+        _ => return Err(self.internalError(`'${name}'`))
     }
 
     return self.callWithPlaceFor(mut builder, key, typeArgs, args)
@@ -3793,11 +3950,11 @@ function Lowerer.mathCall(mut self, mut builder: Builder, name: string, args: No
     immut suffix = if (floats) { 'Float' } else { if (ints and name == 'abs') { 'Int' } else { 'Decimal' } }
     immut module = match (self.moduleIds.get('std:math')) {
         Some(id) => id
-        None => return Err(self.unsupported(`'math.${name}'`))
+        None => return Err(self.internalError(`'math.${name}'`))
     }
     immut key = match (self.modules[module].names.get(`${name}${suffix}`)) {
         Some(FunctionItem(key)) => key
-        _ => return Err(self.unsupported(`'math.${name}'`))
+        _ => return Err(self.internalError(`'math.${name}'`))
     }
     return self.callWithPlace(mut builder, key, args)
 }
@@ -3812,7 +3969,7 @@ function Lowerer.lowerCall(mut self, mut builder: Builder, node: Node, callee: N
                 immut setType = self.typeIn(builder, node)?
                 immut item = match (setType) {
                     SetTy(item) => item
-                    _ => return Err(self.unsupported("'Set.from'"))
+                    _ => return Err(self.internalError("'Set.from'"))
                 }
                 immut list = self.valueOf(mut builder, args[0], ListTy(item))?
                 return Ok(Some(self.unary(mut builder, 'SetFromList', list, setType)))
@@ -3821,7 +3978,7 @@ function Lowerer.lowerCall(mut self, mut builder: Builder, node: Node, callee: N
             immut key = self.methodKey(method)
 
             if (not self.signatures.has(key) and not self.genericFunctions.has(key)) {
-                return Err(self.unsupported(`'${method.key}'`))
+                return Err(self.internalError(`'${method.key}'`))
             }
 
             mut receiver: Option[Node] = None
@@ -4166,7 +4323,7 @@ function Lowerer.call(mut self, mut builder: Builder, call: Node, name: string, 
                 return Ok(Some(self.choose(mut builder, value, FloatOp(float(1)), FloatOp(float(0)), FloatTy)))
             }
 
-            return Err(self.unsupported(`'${name}' of this value`))
+            return Err(self.internalError(`'${name}' of this value`))
         }
         // `range(...)` as a value: the list of its numbers.
         'range' => {
@@ -4196,7 +4353,7 @@ function Lowerer.call(mut self, mut builder: Builder, call: Node, name: string, 
             builder.terminate(UnreachableT)
             return Ok(None)
         }
-        _ => return Err(self.unsupported(`'${name}'`))
+        _ => return Err(self.internalError(`'${name}'`))
     }
 }
 
@@ -4204,7 +4361,7 @@ function Lowerer.call(mut self, mut builder: Builder, call: Node, name: string, 
 function Lowerer.recordOf(mut self, builder: Builder, node: Node): Result[int, string] {
     return match (self.typeIn(builder, node)?) {
         RecordTy(record) => Ok(record)
-        _ => Err(self.unsupported('this value'))
+        _ => Err(self.internalError('this value'))
     }
 }
 
@@ -4458,7 +4615,7 @@ function Lowerer.stdCall(mut self, mut builder: Builder, call: Node, module: str
                 _ => {}
             }
 
-            return Err(self.unsupported(`'${module}.${name}'`))
+            return Err(self.internalError(`'${module}.${name}'`))
         }
     }
 
@@ -4595,7 +4752,7 @@ function Lowerer.builtinMethod(mut self, mut builder: Builder, call: Node, objec
                     if (method == 'map') {
                         match (self.typeIn(builder, call)?) {
                             ListTy(result) => typeArgs.push(result)
-                            _ => return Err(self.unsupported("'map'"))
+                            _ => return Err(self.internalError("'map'"))
                         }
                     }
 
@@ -4624,7 +4781,7 @@ function Lowerer.builtinMethod(mut self, mut builder: Builder, call: Node, objec
                 removed if (removed == 'pop' or removed == 'removeAt') => {
                     immut option = match (self.typeIn(builder, call)?) {
                         RecordTy(record) => record
-                        _ => return Err(self.unsupported(`'${name}'`))
+                        _ => return Err(self.internalError(`'${name}'`))
                     }
                     immut list = self.target(mut builder, object)?
                     mut index: Option[Operand] = None
@@ -4638,7 +4795,7 @@ function Lowerer.builtinMethod(mut self, mut builder: Builder, call: Node, objec
                 'indexOf' => {
                     immut option = match (self.typeIn(builder, call)?) {
                         RecordTy(record) => record
-                        _ => return Err(self.unsupported("'indexOf'"))
+                        _ => return Err(self.internalError("'indexOf'"))
                     }
                     immut list = self.value(mut builder, object)?
                     immut value = self.valueOf(mut builder, args[0], element)?
@@ -4655,7 +4812,7 @@ function Lowerer.builtinMethod(mut self, mut builder: Builder, call: Node, objec
         _ => {}
     }
 
-    return Err(self.unsupported(`the method '${name}'`))
+    return Err(self.internalError(`the method '${name}'`))
 }
 
 function Lowerer.has(mut self, mut builder: Builder, object: Node, args: Node[], key: Ty): Result[Operand, string] {
@@ -4678,7 +4835,7 @@ function Lowerer.mapErr(mut self, mut builder: Builder, call: Node, object: Node
     immut line = self.line
     immut target = match (self.typeIn(builder, call)?) {
         RecordTy(record) => record
-        _ => return Err(self.unsupported("'mapErr'"))
+        _ => return Err(self.internalError("'mapErr'"))
     }
     immut err = self.variantIndex(target, 'Err')?
     immut errorType = self.records[target].variants[err].fields[0].ty
@@ -4759,7 +4916,7 @@ function Lowerer.variantIndex(self, record: int, name: string): Result[int, stri
         if (variants[i].name == Some(name)) { return Ok(i) }
     }
 
-    return Err(self.unsupported(`the variant '${name}'`))
+    return Err(self.internalError(`the variant '${name}'`))
 }
 
 // Whether `value` (of type `record`) is the variant `name`.
@@ -4886,7 +5043,7 @@ function Lowerer.pattern(mut self, mut builder: Builder, pattern: Pattern, value
         VariantPattern(name, args) => {
             immut record = match (ty) {
                 RecordTy(record) => record
-                _ => return Err(self.unsupported('this pattern'))
+                _ => return Err(self.internalError('this pattern'))
             }
             immut condition = self.isVariant(mut builder, value, record, name)?
             self.test(mut builder, condition, fail)
@@ -4946,7 +5103,7 @@ function binds(pattern: Pattern): boolean {
 function Lowerer.lowerTry(mut self, mut builder: Builder, node: Node, value: Node): Result[Option[Operand], string] {
     immut record = match (self.typeIn(builder, value)?) {
         RecordTy(record) => record
-        _ => return Err(self.unsupported("'?' on this value"))
+        _ => return Err(self.internalError("'?' on this value"))
     }
     mut isResult = false
 
@@ -4986,7 +5143,7 @@ function Lowerer.lowerTry(mut self, mut builder: Builder, node: Node, value: Nod
     } else {
         immut returned = match (builder.returns) {
             RecordTy(returned) => returned
-            _ => return Err(self.unsupported("'?' in this function"))
+            _ => return Err(self.internalError("'?' in this function"))
         }
         mut failureValue = IntOp(0)
 
@@ -5003,11 +5160,9 @@ function Lowerer.lowerTry(mut self, mut builder: Builder, node: Node, value: Nod
 
                 match (self.tables.wraps.get(nodeId(node))) {
                     Some(wrap) => {
-                        if (wrap.module is Some) { return Err(self.unsupported("'?' that wraps an error of another module")) }
-
                         immut errorRecord = match (self.records[returned].variants[err].fields[0].ty) {
                             RecordTy(errorRecord) => errorRecord
-                            _ => return Err(self.unsupported("'?' with this error type"))
+                            _ => return Err(self.internalError("'?' with this error type"))
                         }
                         immut variant = self.variantIndex(errorRecord, wrap.variant)?
                         immut dest = builder.local(RecordTy(errorRecord), None)
@@ -5162,6 +5317,8 @@ function identifiers(node: Node, mut out: string[]) {
             }
         }
         Lambda(_, _, body) => identifiers(body, mut out)
+        // A nested function: what it uses from around is used here too, to be captured again.
+        FunctionDecl(_, _, _, _, _, body) => identifiers(body, mut out)
         While(condition, body) => {
             identifiers(condition, mut out)
             identifiers(body, mut out)

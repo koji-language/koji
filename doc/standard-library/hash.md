@@ -22,6 +22,12 @@ The `hash` module computes digests and extendable output with SHA-2, SHA-3, and 
 -   `shake256(text: string, outputLength: int) -> string`  
     The SHAKE256 output of the UTF-8 bytes of `text`, as `outputLength` bytes in lowercase hexadecimal.
 
+-   `sha256Bytes(bytes: byte[]) -> byte[]`  
+    The SHA-256 digest of `bytes` (32 bytes).
+
+-   `sha512Bytes(bytes: byte[]) -> byte[]`  
+    The SHA-512 digest of `bytes` (64 bytes).
+
 -   `sha3256Bytes(bytes: byte[]) -> byte[]`  
     The SHA-3-256 digest of `bytes` (32 bytes).
 

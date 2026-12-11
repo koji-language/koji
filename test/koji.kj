@@ -104,7 +104,7 @@ export function trimEnd(text: string): string {
 
 // Runs a command: what it printed and its exit code (a command that cannot start panics).
 export function finish(command: system.Command): system.Output {
-    return match (command.output()) {
+    return match (command.capture()) {
         Ok(output) => output
         Err(error) => panic(`${command.program}: ${error}`)
     }

@@ -1,8 +1,12 @@
 // The `hash` module: digests of texts and bytes (see doc/standard-library/hash.md).
 // SHA-2 uses the runtime SHA-2 functions. SHA-3 and SHAKE use Keccak-p[1600,24] (FIPS 202).
 
+import { Address, CSize, allocate, free, read, write } from 'koji:unsafe'
+
 extern function koji_sha256_hex(text: string): string
 extern function koji_sha512_hex(text: string): string
+extern function koji_sha256(data: Address, size: CSize, out: Address)
+extern function koji_sha512(data: Address, size: CSize, out: Address)
 
 // The SHA-256 of the UTF-8 bytes of `text`: 64 hexadecimal digits in lower case.
 export function sha256(text: string): string {
@@ -12,6 +16,46 @@ export function sha256(text: string): string {
 // The SHA-512 of the UTF-8 bytes of `text`: 128 hexadecimal digits in lower case.
 export function sha512(text: string): string {
     return koji_sha512_hex(text)
+}
+
+// The SHA-256 digest of `bytes` (32 bytes).
+export function sha256Bytes(bytes: byte[]): byte[] {
+    return sha2(bytes, false)
+}
+
+// The SHA-512 digest of `bytes` (64 bytes).
+export function sha512Bytes(bytes: byte[]): byte[] {
+    return sha2(bytes, true)
+}
+
+// The digest of SHA-256, or of SHA-512 (`wide`), by the functions of the runtime.
+function sha2(bytes: byte[], wide: boolean): byte[] {
+    immut size = bytes.length()
+    immut data = allocate(size + 1)
+
+    for i in range(size) {
+        write(data, i, bytes[i])
+    }
+
+    immut digestSize = if (wide) { 64 } else { 32 }
+    immut out = allocate(digestSize)
+
+    if (wide) {
+        koji_sha512(data, size, out)
+    } else {
+        koji_sha256(data, size, out)
+    }
+
+    mut digest: byte[] = []
+
+    for i in range(digestSize) {
+        immut value: byte = read(out, i)
+        digest.push(value)
+    }
+
+    free(data)
+    free(out)
+    return digest
 }
 
 immut roundConstants = [

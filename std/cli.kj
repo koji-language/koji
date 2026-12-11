@@ -77,22 +77,22 @@ export function command(name: string, description: string): Command {
 }
 
 // `-l, --loud`: an option without a value, true when it is given.
-function Command.flag(self, spec: string, help: string): Command {
+export function Command.flag(self, spec: string, help: string): Command {
     return self.declare(spec, help, Flag, '')
 }
 
 // `-o, --output <file>`: an option with a value, `fallback` when it is not given ('' for none).
-function Command.option(self, spec: string, help: string, fallback: string): Command {
+export function Command.option(self, spec: string, help: string, fallback: string): Command {
     return self.declare(spec, help, Text, fallback)
 }
 
 // `-n, --times <n>`: an option whose value is an int, `fallback` when it is not given.
-function Command.number(self, spec: string, help: string, fallback: int): Command {
+export function Command.number(self, spec: string, help: string, fallback: int): Command {
     return self.declare(spec, help, Number, `${fallback}`)
 }
 
 // `<name>`, `[name]`, `<names...>` or `[names...]`: an argument, in the order declared.
-function Command.argument(self, spec: string, help: string): Command {
+export function Command.argument(self, spec: string, help: string): Command {
     immut required = spec.startsWith('<') and spec.endsWith('>')
     immut optional = spec.startsWith('[') and spec.endsWith(']')
 
@@ -117,14 +117,14 @@ function Command.argument(self, spec: string, help: string): Command {
 }
 
 // A subcommand (`git add`): its own options and arguments, after its name.
-function Command.subcommand(self, sub: Command): Command {
+export function Command.subcommand(self, sub: Command): Command {
     mut changed = self
     changed.subcommands.push(sub)
     return changed
 }
 
 // The version that `--version` shows.
-function Command.version(self, version: string): Command {
+export function Command.version(self, version: string): Command {
     mut changed = self
     changed.versionText = version
     return changed
@@ -567,14 +567,14 @@ function firstLine(text: string): string {
 // The values
 
 // Whether the flag `name` (its long name) was given.
-function Parsed.flag(self, name: string): boolean {
+export function Parsed.flag(self, name: string): boolean {
     self.check(name, 'flag')
     return self.flags.has(name)
 }
 
 // The value of the option or argument `name`: what was given, or its fallback ('' for an argument
 // left out).
-function Parsed.value(self, name: string): string {
+export function Parsed.value(self, name: string): string {
     return match (self.values.get(name)) {
         Some(found) => found
         None => panic(`'${name}' is not an option nor an argument of the command`)
@@ -582,7 +582,7 @@ function Parsed.value(self, name: string): string {
 }
 
 // The value of an option declared with `number`.
-function Parsed.number(self, name: string): int {
+export function Parsed.number(self, name: string): int {
     self.check(name, 'number')
     return match (int(self.value(name))) {
         Ok(found) => found
@@ -591,7 +591,7 @@ function Parsed.number(self, name: string): int {
 }
 
 // The arguments of `<names...>` or `[names...]`.
-function Parsed.list(self, name: string): string[] {
+export function Parsed.list(self, name: string): string[] {
     return match (self.lists.get(name)) {
         Some(found) => found
         None => panic(`'${name}' is not an argument '<${name}...>' of the command`)
@@ -599,7 +599,7 @@ function Parsed.list(self, name: string): string[] {
 }
 
 // The subcommand chosen ('' for none; `remote add` for one inside another).
-function Parsed.command(self): string {
+export function Parsed.command(self): string {
     return self.commandName
 }
 

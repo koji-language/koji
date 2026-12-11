@@ -34,23 +34,23 @@ export function builder(name: string, params: boolean[], results: boolean[]): MB
 }
 
 // A new virtual register (of a float, or of a word).
-function MBuilder.register(mut self, float: boolean): int {
+export function MBuilder.register(mut self, float: boolean): int {
     self.floats.push(float)
     return self.floats.length() - 1
 }
 
-function MBuilder.add(mut self, instruction: MInstruction) {
+export function MBuilder.add(mut self, instruction: MInstruction) {
     self.current.push(instruction)
 }
 
 // A new block, not open yet: its number.
-function MBuilder.newBlock(mut self): int {
+export function MBuilder.newBlock(mut self): int {
     self.blocks.push({ instructions: [], terminator: MUnreachable })
     return self.blocks.length() - 1
 }
 
 // Ends the open block, then opens `next` (or none, for -1).
-function MBuilder.end(mut self, terminator: MTerminator, next: int) {
+export function MBuilder.end(mut self, terminator: MTerminator, next: int) {
     self.blocks[self.block] = { instructions: self.current, terminator: terminator }
     self.current = []
     self.block = next
@@ -59,12 +59,12 @@ function MBuilder.end(mut self, terminator: MTerminator, next: int) {
 }
 
 // A slot of the frame of `bytes` bytes: its number.
-function MBuilder.slot(mut self, bytes: int): int {
+export function MBuilder.slot(mut self, bytes: int): int {
     self.slots.push(bytes)
     return self.slots.length() - 1
 }
 
-function MBuilder.code(self): MFunctionCode {
+export function MBuilder.code(self): MFunctionCode {
     mut place: int[] = []
 
     for _ in self.blocks {

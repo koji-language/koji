@@ -9,7 +9,7 @@ JSON data is represented by a sum type, so every kind of value is explicit and m
 ```koji
 type Json = {
     Null
-    Bool(value: boolean)
+    Boolean(value: boolean)
     Int(value: int)
     Decimal(value: decimal)
     String(value: string)
@@ -34,7 +34,7 @@ type Json = {
 -   `get(value: Json, key: string) -> Option[Json]`  
     The field `key` of an `Object`, or `None` if `value` is not an object or has no such field.
 
--   `asString(value: Json) -> Option[string]`, `asInt(value: Json) -> Option[int]`, `asBool(value: Json) -> Option[boolean]`  
+-   `asString(value: Json) -> Option[string]`, `asInt(value: Json) -> Option[int]`, `asBoolean(value: Json) -> Option[boolean]`  
     The payload of a `String`, `Int` or `Bool`, or `None` for any other variant.
 
 -   `asDecimal(value: Json) -> Option[decimal]`  

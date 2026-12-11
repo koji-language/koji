@@ -161,7 +161,7 @@ match (result) {
 }
 ```
 
-Each arm has the form `pattern => expression`. Arms are tried in order, and the first one that matches runs. Patterns can match variants, take their fields apart (`Ok(value)`), and be nested (`Err(NotFound(path))`). The variables bound by a pattern (`value`, `error`) are `immut`.
+Each arm has the form `pattern => expression`. Arms are tried in order, and the first one that matches runs; it never runs into the next one, so there is no `fallthrough` (nor `default`: the wildcard `_` below takes its place). Patterns can match variants, take their fields apart (`Ok(value)`), and be nested (`Err(NotFound(path))`). The variables bound by a pattern (`value`, `error`) are `immut`.
 
 ```koji
 match (user) {

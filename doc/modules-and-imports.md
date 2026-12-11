@@ -16,7 +16,7 @@ export function subtract(a: int, b: int): int {
 }
 ```
 
-Everything in a module is private by default. Only declarations marked with `export` (functions, `mut` and `immut` variables, and types) can be imported by other modules. Exporting a sum type also exports its variants, and the methods of an exported type are available wherever the type is.
+Everything in a module is private by default. Only declarations marked with `export` (functions, `mut` and `immut` variables, and types) can be imported by other modules. Exporting a sum type also exports its variants. The methods of an exported type are private too, unless declared with `export` (`export function Point.origin(): Point`): a module keeps its helpers to itself, and what it exports is what it promises to keep.
 
 ```koji
 // file: math.kj

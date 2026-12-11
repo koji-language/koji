@@ -1319,6 +1319,57 @@ immut interface = 1
 syntax error: test.kj:1:7: 'interface' is a reserved word: it cannot be a name
     1 | immut interface = 1
       |       ^
+==== reserved_words_point_to_what_koji_has #1
+---- source (no line break at the end)
+import task
+
+async function load(): int {
+    return 1
+}
+---- error
+syntax error: test.kj:3:1: Koji has no 'async': the code of a task is ordinary code, started with the module 'task'
+    3 | async function load(): int {
+      | ^
+==== reserved_words_point_to_what_koji_has #2
+---- source (no line break at the end)
+function load(): int {
+    return 1
+}
+
+immut n = await load()
+---- error
+syntax error: test.kj:5:11: Koji has no 'await': a task is waited for with 'wait()' (see the module 'task')
+    5 | immut n = await load()
+      |           ^
+==== reserved_words_point_to_what_koji_has #3
+---- source (no line break at the end)
+match (1) {
+    1 => print('one')
+    default => print('other')
+}
+---- error
+syntax error: test.kj:3:5: Koji has no 'default': write '_' for the arm that matches every other value
+    3 |     default => print('other')
+      |     ^
+==== reserved_words_point_to_what_koji_has #4
+---- source (no line break at the end)
+match (1) {
+    1 => fallthrough
+    _ => print('other')
+}
+---- error
+syntax error: test.kj:2:10: Koji has no 'fallthrough': an arm never runs into the next one (to share code between arms, call a function from each)
+    2 |     1 => fallthrough
+      |          ^
+==== reserved_words_point_to_what_koji_has #5
+---- source (no line break at the end)
+function f(default: int): int {
+    return default
+}
+---- error
+syntax error: test.kj:1:12: 'default' is a reserved word: it cannot be a name
+    1 | function f(default: int): int {
+      |            ^
 ==== functions #1
 ---- source
 function sum(a: int, b: int): int {
@@ -1684,6 +1735,186 @@ failed: file '/nonexistent/notes.txt' not found true
 invalid JSON at line 1, column 4: unexpected end of input
 the result is not a real number (it is complex) | Complex
 Err(InvalidNumber('abc'))
+==== a_method_that_changes_a_variable_does_not_read_it
+---- source (no line break at the end)
+function names(people: string[]): int {
+    mut seen: string[] = []
+
+    for person in people {
+        seen.push(person)
+    }
+
+    return people.length()
+}
+
+print(names([]))
+---- error
+type error: test.kj:2:5: 'seen' is changed but never read: remove it (changing a variable is not reading it)
+    2 |     mut seen: string[] = []
+      |     ^^^^^^^^^^^^^^^^^^^^^^^
+==== a_method_that_changes_a_variable_does_not_read_it #2
+---- source (no line break at the end)
+type Counter = { count: int }
+
+function Counter.bump(mut self) {
+    self.count += 1
+}
+
+function f() {
+    mut counter: Counter = { count: 0 }
+    counter.bump()
+}
+
+f()
+---- error
+type error: test.kj:8:5: 'counter' is changed but never read: remove it (changing a variable is not reading it)
+    8 |     mut counter: Counter = { count: 0 }
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+==== a_method_that_changes_a_variable_does_not_read_it #3
+---- source (no line break at the end)
+mut rows = [[1], [2]]
+
+for mut row in rows {
+    row.push(0)
+}
+
+print(rows)
+---- error
+type error: test.kj:3:1: 'row' is changed but never read: 'for mut' changes a copy of each item, not the list (to change the list, go by index: 'for i in range(rows.length()) { rows[i] = ... }')
+    3 | for mut row in rows {
+      | ^^^^^^^^^^^^^^^^^^^^^
+==== a_method_that_gives_a_value_reads_the_variable
+---- source (no line break at the end)
+function last(items: int[]): Option[int] {
+    mut copy = items
+    return copy.pop()
+}
+
+function f(): boolean {
+    mut seen = Set.from([1])
+    return seen.remove(1)
+}
+
+print(last([1, 2]), f())
+---- output
+Some(2) true
+==== types_declared_inside_functions
+---- source
+function sum(): int {
+    type Pair = { left: int, right: int }
+    immut p: Pair = { left: 1, right: 2 }
+    return p.left + p.right
+}
+
+function names(): string {
+    type Pair = { name: string }
+    immut p: Pair = { name: 'x' }
+    return `${p}`
+}
+
+function areas(): int {
+    type Shape = {
+        Circle(r: int)
+        Square(side: int)
+    }
+    type Box[T] = { value: T }
+    immut box: Box[Shape[]] = { value: [Circle(2), Square(3)] }
+    mut total = 0
+
+    for s in box.value {
+        total += match (s) {
+            Circle(r) => r * r * 3
+            Square(side) => side * side
+        }
+    }
+
+    print(box.value)
+    return total
+}
+
+print(sum(), names(), areas())
+---- output
+[Circle(2), Square(3)]
+3 { name: 'x' } 21
+==== a_nested_function_calls_itself
+---- source
+function digits(n: int, base: int): int {
+    function count(left: int): int {
+        if (left < base) { return 1 }
+        return 1 + count(left / base)
+    }
+
+    return count(n)
+}
+
+function noCaptures(): int {
+    function fact(n: int): int {
+        if (n <= 1) { return 1 }
+        return n * fact(n - 1)
+    }
+
+    immut f = fact
+    return f(5)
+}
+
+function shadowed(): int {
+    function g(g: int): int {
+        return g + 1
+    }
+
+    return g(1)
+}
+
+print(digits(255, 16), digits(1000, 10), noCaptures(), shadowed())
+---- output
+2 4 120 2
+==== a_nested_function_uses_what_is_around_the_one_it_is_in
+---- source
+function total(): int {
+    immut step = 3
+
+    function twice(x: int): int {
+        function add(y: int): int {
+            return y + step
+        }
+
+        return add(x) * 2
+    }
+
+    function down(n: int): int {
+        if (n <= 0) { return 0 }
+        return 1 + down(n - step)
+    }
+
+    immut both = (x: int) => twice(x) + down(9)
+    return both(1)
+}
+
+print(total())
+---- output
+11
+==== a_nested_function_cannot_have_mut_parameters
+---- source (no line break at the end)
+function f() {
+    function add(mut items: int[]) {
+        items.push(1)
+    }
+}
+---- error
+type error: test.kj:2:5: 'add' is declared inside a function, so it cannot have 'mut' parameters ('items'): declare it at the top level
+    2 |     function add(mut items: int[]) {
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+==== a_nested_function_cannot_have_type_parameters
+---- source (no line break at the end)
+function f() {
+    function first[T](items: T[]): T {
+        return items[0]
+    }
+}
+---- error
+type error: test.kj:2:5: 'first' is declared inside a function, so it cannot have type parameters: declare it at the top level
+    2 |     function first[T](items: T[]): T {
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 ==== a_top_level_variable_can_take_the_name_of_what_it_calls
 ---- source
 immut range = range(3)
@@ -2668,7 +2899,7 @@ match (json.parse('{"year": 2025}')) {
     Err(error) => print(error)
 }
 
-print(json.stringify(json.Array([json.Decimal(2.0), json.Int(2), json.String('a'), json.Null, json.Bool(false), json.Decimal(6.022e23)])))
+print(json.stringify(json.Array([json.Decimal(2.0), json.Int(2), json.String('a'), json.Null, json.Boolean(false), json.Decimal(6.022e23)])))
 
 // parse and stringify give back the same text; floats keep their decimal point
 for text in ['{"name":"koji","year":2025,"tags":[1,2.5,null]}', '[2.0, 1e3]'] {
@@ -2949,7 +3180,13 @@ type error: test.kj:2: cannot declare 'Q.hi': methods belong to a type with fiel
 type P = { name: string }
 export function P.hi(self) {}
 ---- error
-type error: test.kj:2: 'P.hi' does not take 'export': methods are available wherever their type is
+type error: test.kj:2: 'P.hi' cannot be exported: 'P' is not (export the type first)
+==== display_and_drop_take_no_export
+---- source (no line break at the end)
+export type P = { name: string }
+export function P.display(self): string { return self.name }
+---- error
+type error: test.kj:2: 'P.display' does not take 'export': it runs wherever a 'P' is shown
 ==== methods_and_associated_functions #9
 ---- source (no line break at the end)
 type P = { name: string }
@@ -3746,13 +3983,13 @@ type error: test.kj:20:1: a value of type Conn cannot be moved out of a variable
     function use(conn: Conn) {
         print(`using ${conn.name}`)
     }
-type Pair = { a: Conn }
-immut p: Pair = { a: Conn.open('x') }
-immut q = p.a
+type Pair = { a: Conn[] }
+immut p: Pair = { a: [Conn.open('x')] }
+immut q = p.a[0]
 ---- error
 type error: test.kj:21:1: a value of type Conn cannot be copied out of a field or an element (it is move-only)
-    21 | immut q = p.a
-       | ^^^^^^^^^^^^^
+    21 | immut q = p.a[0]
+       | ^^^^^^^^^^^^^^^^
 ==== move_only_values_cannot_be_used_after_a_move #9
 ---- source (no line break at the end)
 
@@ -4209,7 +4446,7 @@ import file
 type Box[T] = { value: T }
 function f(b: Box[file.File]) {}
 ---- error
-type error: test.kj:3: a type parameter cannot be File: type parameters cannot be move-only values yet
+type error: test.kj:3: 'Box' cannot take File, a move-only value: its type parameter would need 'take' ('[take T]'), so that its code moves the value rather than copying it
 ==== generic_errors #8
 ---- source (no line break at the end)
 type Alias[T] = int
@@ -4235,6 +4472,219 @@ function pair[A, B](a: A, b: B): A { return b }
 type error: test.kj:1:45: returning B, but the function returns A
     1 | function pair[A, B](a: A, b: B): A { return b }
       |                                             ^
+==== take_type_parameters #1
+---- source
+type Conn = { name: string }
+
+function Conn.drop(mut self) {
+    print(`closed ${self.name}`)
+}
+
+type Box[take T] = { value: T }
+
+function Box.unwrap(take self): T {
+    return self.value
+}
+
+function keep[take T](take value: T): T {
+    return value
+}
+
+function first[take T](take items: T[]): Option[T] {
+    mut all = items
+    return all.removeAt(0)
+}
+
+immut box: Box[Conn] = { value: { name: 'a' } }
+immut conn = box.unwrap()
+immut kept = keep(conn)
+print(kept.name)
+
+immut conns: Conn[] = [{ name: 'b' }, { name: 'c' }]
+
+match (first(conns)) {
+    Some(found) => print(`found ${found.name}`)
+    None => {}
+}
+
+immut numbers: Box[int] = { value: 1 }
+print(numbers.unwrap())
+---- output
+a
+closed c
+found b
+closed b
+1
+closed a
+==== take_type_parameters #2
+---- source
+type Conn = { name: string }
+
+function Conn.drop(mut self) {}
+
+type Box[T] = { value: T }
+
+immut box: Box[Conn] = { value: { name: 'a' } }
+---- error
+type error: test.kj:7:1: 'Box' cannot take Conn, a move-only value: its type parameter would need 'take' ('[take T]'), so that its code moves the value rather than copying it
+    7 | immut box: Box[Conn] = { value: { name: 'a' } }
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+==== take_type_parameters #3
+---- source
+function same[take T: equatable](take a: T, take b: T): boolean {
+    return a == b
+}
+---- error
+type error: test.kj:1: 'take T' cannot have a constraint: a move-only value is neither equatable nor orderable
+==== take_type_parameters #4
+---- source
+type Conn = { name: string }
+
+function Conn.drop(mut self) {}
+
+function keep[T](value: T): T {
+    return value
+}
+
+immut conn: Conn = { name: 'a' }
+immut kept = keep(conn)
+---- error
+type error: test.kj:10:14: 'keep' cannot take Conn, a move-only value: its type parameter would need 'take' ('[take T]'), so that its code moves the value rather than copying it
+    10 | immut kept = keep(conn)
+       |              ^^^^^^^^^^
+==== move_only_map_values #1
+---- source
+type Conn = { name: string }
+
+function Conn.drop(mut self) {
+    print(`closed ${self.name}`)
+}
+
+function open(name: string): Conn {
+    return { name: name }
+}
+
+mut conns: Map[string, Conn] = [:]
+conns['a'] = open('a1')
+conns['b'] = open('b')
+conns['a'] = open('a2')
+print(conns['a'].name, conns.length())
+
+match (conns.remove('b')) {
+    Some(conn) => print(`took ${conn.name}`)
+    None => {}
+}
+
+print('end')
+---- output
+closed a1
+a2 2
+took b
+closed b
+end
+closed a2
+==== move_only_map_values #2
+---- source
+type Conn = { name: string }
+
+function Conn.drop(mut self) {}
+
+mut conns: Map[string, Conn] = [:]
+immut found = conns.get('a')
+---- error
+type error: test.kj:6:15: 'get' gives copies of the values, and Conn is move-only: use 'map[key]' in place, or take it out with 'remove'
+    6 | immut found = conns.get('a')
+      |               ^^^^^^^^^^^^^^
+==== replaced_items_are_dropped
+---- source
+type Conn = { name: string }
+
+function Conn.drop(mut self) {
+    print(`closed ${self.name}`)
+}
+
+function open(name: string): Conn {
+    return { name: name }
+}
+
+type Pool = { main: Conn, spare: Conn[] }
+
+mut pool: Pool = { main: open('m1'), spare: [open('s1')] }
+pool.main = open('m2')
+pool.spare[0] = open('s2')
+print('end')
+---- output
+closed m1
+closed s1
+end
+closed m2
+closed s2
+==== move_a_field_out #1
+---- source
+type Conn = { name: string }
+
+function Conn.drop(mut self) {
+    print(`closed ${self.name}`)
+}
+
+type Pair = { left: Conn, right: Conn }
+
+immut pair: Pair = { left: { name: 'l' }, right: { name: 'r' } }
+immut left = pair.left
+print(`moved ${left.name}`)
+---- output
+closed r
+moved l
+closed l
+==== move_a_field_out #2
+---- source
+type Conn = { name: string }
+
+function Conn.drop(mut self) {}
+
+type Pair = { left: Conn, right: Conn }
+
+function split(pair: Pair) {
+    immut left = pair.left
+}
+---- error
+type error: test.kj:8:5: 'left' cannot be moved out of 'pair': it is a parameter, which only borrows its value (to move what it holds, declare it 'take pair')
+    8 |     immut left = pair.left
+      |     ^^^^^^^^^^^^^^^^^^^^^^
+==== move_a_field_out #3
+---- source
+type Conn = { name: string }
+
+function Conn.drop(mut self) {}
+
+type Owner = { conn: Conn }
+
+function Owner.drop(mut self) {}
+
+immut owner: Owner = { conn: { name: 'a' } }
+immut conn = owner.conn
+---- error
+type error: test.kj:10:1: 'conn' cannot be moved out of 'owner': 'Owner' has a 'drop', which runs on the whole value
+    10 | immut conn = owner.conn
+       | ^^^^^^^^^^^^^^^^^^^^^^^
+==== is_drops_a_temporary
+---- source
+type Conn = { name: string }
+
+function Conn.drop(mut self) {
+    print(`closed ${self.name}`)
+}
+
+function open(): Option[Conn] {
+    return Some({ name: 'a' })
+}
+
+print(open() is Some)
+print('end')
+---- output
+closed a
+true
+end
 ==== generic_constraints #1
 ---- source
 type Point = {

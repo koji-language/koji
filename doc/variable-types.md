@@ -126,7 +126,7 @@ Some variables are read-only without a keyword:
 
 ## Variables Must Be Read
 
-A variable that is never read is an error: it is left over, or a mistake. Changing a variable is not reading it.
+A variable that is never read is an error: it is left over, or a mistake. Changing a variable is not reading it, and neither is calling a method that changes it (`seen.push(name)`, `counter.bump()`), unless the method also gives a value (`items.pop()`).
 
 ```koji
 function total(prices: int[]): int {

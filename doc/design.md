@@ -222,6 +222,14 @@ The cost is speed, and a `float` is there when it matters. 34 digits hold every 
 
 **Why**: a resource must be released exactly once; two copies of a file would close it twice. The property follows from the type's contents, so there is no separate marker to keep in sync.
 
+### Move-only type arguments with `[take T]`
+
+**Decision**: a type parameter accepts move-only values only when declared `[take T]`; in the generic code, a `T` then follows the rules of move-only values, whatever type it becomes. `Map` values are `take` (as list items are), and its keys are equatable.
+
+**Why**: generic code is checked once, not for each type it is used with. Without the marker, `keep[T](value: T)` could copy `value`, and a `File` given to it would be closed twice; checking each use would make an error in the generic code appear only at some calls. The marker says in the signature what the code promises, so the error is where the promise is broken.
+
+**Alternatives**: every type parameter move-only, which would forbid copies in all generic code (`[value, value]`), for the few types that need it; checking the generic code again for each type argument, whose errors would point at the caller of code it did not write.
+
 ### No `defer`
 
 **Decision**: there is no `defer`.
@@ -284,7 +292,7 @@ The cost is speed, and a `float` is there when it matters. 34 digits hold every 
 
 ### `system.command`: a program with its input, directory and environment
 
-**Decision**: `system.command(program, args)` gives a `Command`, a record whose fields say how it runs (`input`, `directory`, `environment`, `cleared`), changed before it runs; its methods `output()` and `run()` run it, as `capture` and `run` do (which are `command(...).output()` and `command(...).run()`). The input is written while the outputs are read, so that neither side waits for the other, and a program that does not read it does not stop this one (SIGPIPE is ignored while it is written).
+**Decision**: `system.command(program, args)` gives a `Command`, a record whose fields say how it runs (`input`, `directory`, `environment`, `cleared`), changed before it runs; its methods `capture()` and `run()` run it, as the functions `capture` and `run` do (which are `command(...).capture()` and `command(...).run()`). The input is written while the outputs are read, so that neither side waits for the other, and a program that does not read it does not stop this one (SIGPIPE is ignored while it is written).
 
 **Why**: the tests of Koji, written in Koji, run the compiler and their programs with an input, in a directory of their own and with variables of their own (`KOJI_TARGET`, `TMPDIR`), as any program that drives others does. A record changed field by field needs nothing new of the language, where a builder would need methods for each option, and its defaults are those of `capture`.
 

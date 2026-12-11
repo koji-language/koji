@@ -43,8 +43,8 @@ This document outlines the planned features and milestones for the Koji programm
 -   [x] Koji alone builds and tests Koji: the test suite and the generators of the tables of the library are written in Koji (no Rust, no C compiler)
 -   [ ] A playground on the web (`koji-playground`): programs compiled and run on a server, each isolated, as the playgrounds of Rust and Go do
 -   [x] Editor support: a language server (`kojic lsp`), a TextMate grammar, and an extension of VS Code on the Marketplace and Open VSX
--   [ ] Runtime optimizations
--   [ ] Production-ready tooling
+-   [ ] Lines of Koji in debuggers and profilers: debugging information (DWARF) in the executables of Linux and macOS, so that gdb, lldb and perf show the functions, lines and variables of the source
+-   [ ] Benchmarks of the generated code in `bench/`, each against the same program in C (gcc -O2), with Koji within 1.2 times their time
 
 ---
 

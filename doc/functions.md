@@ -87,6 +87,21 @@ function count(): int {
 }
 ```
 
+A function declared with `function` inside another is a function created there too: it sees the same variables, and it can call itself. Like an anonymous function, it cannot have `mut` or `take` parameters, nor type parameters: declare such a function at the top level.
+
+```koji
+function digits(n: int, base: int): int {
+	function count(left: int): int {
+		if (left < base) { return 1 }
+		return 1 + count(left / base) // calls itself, and sees `base`
+	}
+
+	return count(n)
+}
+
+print(digits(255, 16)) // 2
+```
+
 Functions read the `immut` variables at the top level of a module where they are. A `mut` variable at the top level belongs to the code at the top of its module: a function cannot read or change it, since [tasks](standard-library/task.md) on other threads may run the function at the same time. A function takes what it needs as a parameter, and gives back what changed (or changes a [`mut` parameter](#mut-parameters)):
 
 ```koji

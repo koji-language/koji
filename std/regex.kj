@@ -1426,13 +1426,13 @@ function isWord(c: char): boolean {
 // The methods
 
 // Whether the pattern matches anywhere in `input`.
-function Regex.test(self, input: string): boolean {
+export function Regex.test(self, input: string): boolean {
     mut tables = self.noTables()
     return self.search(input.chars(), 0, mut tables) is Some
 }
 
 // The first match.
-function Regex.find(self, input: string): Option[Match] {
+export function Regex.find(self, input: string): Option[Match] {
     immut chars = input.chars()
     mut tables = self.noTables()
 
@@ -1486,7 +1486,7 @@ function Regex.matches(self, chars: char[]): int[][] {
 }
 
 // Every match.
-function Regex.findAll(self, input: string): Match[] {
+export function Regex.findAll(self, input: string): Match[] {
     mut found: Match[] = []
     immut chars = input.chars()
 
@@ -1499,7 +1499,7 @@ function Regex.findAll(self, input: string): Match[] {
 
 // `input` with its first match replaced by `replacement`: `$1` or `${1}` is the text of a group,
 // `$name` or `${name}` that of a named group, `$$` a `$`.
-function Regex.replace(self, input: string, replacement: string): string {
+export function Regex.replace(self, input: string, replacement: string): string {
     immut chars = input.chars()
     mut tables = self.noTables()
 
@@ -1510,7 +1510,7 @@ function Regex.replace(self, input: string, replacement: string): string {
 }
 
 // `input` with every match replaced by `replacement`.
-function Regex.replaceAll(self, input: string, replacement: string): string {
+export function Regex.replaceAll(self, input: string, replacement: string): string {
     mut out = ''
     mut last = 0
     immut chars = input.chars()
@@ -1532,7 +1532,7 @@ function Regex.replaceAll(self, input: string, replacement: string): string {
 }
 
 // The pieces of `input` between its matches.
-function Regex.split(self, input: string): string[] {
+export function Regex.split(self, input: string): string[] {
     mut pieces: string[] = []
     mut last = 0
     immut chars = input.chars()

@@ -826,9 +826,9 @@ function formatting(documents: Map[string, string], id: json.Json, uri: string) 
 
 // The answer to `initialize`: what the server does.
 function capabilities(): json.Json {
-    immut sync = json.Object(['openClose': json.Bool(true), 'change': json.Int(1), 'save': json.Bool(true)])
+    immut sync = json.Object(['openClose': json.Boolean(true), 'change': json.Int(1), 'save': json.Boolean(true)])
     return json.Object([
-        'capabilities': json.Object(['textDocumentSync': sync, 'hoverProvider': json.Bool(true), 'definitionProvider': json.Bool(true), 'documentFormattingProvider': json.Bool(true)]),
+        'capabilities': json.Object(['textDocumentSync': sync, 'hoverProvider': json.Boolean(true), 'definitionProvider': json.Boolean(true), 'documentFormattingProvider': json.Boolean(true)]),
         'serverInfo': json.Object(['name': json.String('kojic')])
     ])
 }

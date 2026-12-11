@@ -1,5 +1,5 @@
 // Programs for the snapshots of the lowering to the IR (test/stages.kj): each one is a file, and they
-// are separated by a line with four dashes. Some use what 'kojic build' does not support yet.
+// are separated by a line with four dashes.
 ----
 function outer(): int {
     function inner(): int {

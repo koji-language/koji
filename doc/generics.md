@@ -133,4 +133,26 @@ Outside generic code, `==` follows the same rule: comparing functions or files i
 
 ## Move-Only Values
 
-Type parameters cannot be move-only values yet (a `File`, or a type with `drop`): `Box[file.File]` is an error. The built-in `Option` and `Result` accept them.
+A type parameter stands for values that can be copied: the code of `function keep[T](value: T)` may copy `value`, so `keep(f)` with a `File` (or a value of a type with `drop`) is an error. A parameter declared `[take T]` also accepts [move-only values](memory.md#move-only-values): in the generic code, `T` follows their rules, so a `T` is moved, never copied, whatever type it becomes.
+
+```koji
+import file
+
+type Box[take T] = {
+    value: T
+}
+
+function Box.unwrap(take self): T {
+    return self.value // moves the value out of the box
+}
+
+immut f = file.open('notes.txt', file.Read)?
+immut box: Box[file.File] = { value: f } // the file moves into the box
+immut g = box.unwrap() // and out of it: 'box' cannot be used anymore
+
+immut numbers: Box[int] = { value: 1 } // any type works
+```
+
+-   A `take T` parameter cannot have a constraint: a move-only value is neither equatable nor orderable.
+-   A function receives a `T` by borrowing it, like any value: to keep or return it, the parameter is `take value: T`, and the method is `take self`.
+-   Without `take`, `Box[file.File]` is an error that says so. The built-in `Option`, `Result` and lists accept move-only values, and so do the values of a `Map` (its keys are equatable); see [the rules](memory.md#rules) for what changes.

@@ -96,7 +96,7 @@ export function open(path: string, mode: Mode): Result[File, FileError] {
 }
 
 // The whole content of the file, from where it is (the start, after `open`).
-function File.read(self, here: Location): Result[string, FileError] {
+export function File.read(self, here: Location): Result[string, FileError] {
     if (self.mode != Read) { panicAt(here, `file '${self.path}' was not opened for reading (Read)`) }
 
     immut fd = descriptor(self.handle)
@@ -138,7 +138,7 @@ function File.read(self, here: Location): Result[string, FileError] {
 }
 
 // The bytes of the file, whatever they are (a file that is not text).
-function File.readBytes(self, here: Location): Result[byte[], FileError] {
+export function File.readBytes(self, here: Location): Result[byte[], FileError] {
     if (self.mode != Read) { panicAt(here, `file '${self.path}' was not opened for reading (Read)`) }
 
     immut fd = descriptor(self.handle)
@@ -170,14 +170,14 @@ function File.readBytes(self, here: Location): Result[byte[], FileError] {
 }
 
 // Writes `text` to the file.
-function File.write(self, text: string, here: Location): Result[void, FileError] {
+export function File.write(self, text: string, here: Location): Result[void, FileError] {
     if (self.mode == Read) { panicAt(here, `file '${self.path}' was opened for reading; use Write or Append to write`) }
 
     return self.writeAt(stringBytes(text), stringSize(text))
 }
 
 // Writes the bytes to the file.
-function File.writeBytes(self, bytes: byte[], here: Location): Result[void, FileError] {
+export function File.writeBytes(self, bytes: byte[], here: Location): Result[void, FileError] {
     if (self.mode == Read) { panicAt(here, `file '${self.path}' was opened for reading; use Write or Append to write`) }
 
     immut size = bytes.length()
@@ -214,7 +214,7 @@ function File.writeAt(self, bytes: Address, size: int): Result[void, FileError] 
 }
 
 // Closes the file (dropping it closes it).
-function File.close(take self) {}
+export function File.close(take self) {}
 
 // The names of the entries of the directory at `path`, sorted.
 export function list(path: string): Result[string[], FileError] {

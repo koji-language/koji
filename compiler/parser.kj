@@ -36,6 +36,8 @@ export type Param = {
 export type TypeParam = {
     name: string
     constraint: Option[string]
+    // `[take T]`: it may stand for a move-only value (a `File`), which the generic code moves.
+    take: boolean
 }
 
 export type Field = {
@@ -331,13 +333,43 @@ function Parser.expectSymbol(mut self, text: string, description: string): Resul
     return self.expect(Symbol(text), description)
 }
 
+// The keywords that Koji reserves without using them, for messages that point to what it has
+// instead.
+immut reservedWords = Set.from(['var', 'const', 'let', 'interface', 'async', 'await', 'default', 'fallthrough'])
+
+// What Koji has in place of a keyword of other languages that it reserves (`await f()`).
+function reservedHint(word: string): Option[string] {
+    return match (word) {
+        'async' => Some("Koji has no 'async': the code of a task is ordinary code, started with the module 'task'")
+        'await' => Some("Koji has no 'await': a task is waited for with 'wait()' (see the module 'task')")
+        'default' => Some("Koji has no 'default': write '_' for the arm that matches every other value")
+        'fallthrough' => Some("Koji has no 'fallthrough': an arm never runs into the next one (to share code between arms, call a function from each)")
+        _ => None
+    }
+}
+
+// A token that cannot start an expression or a pattern (`what`).
+function unexpected(what: string, token: Token): string {
+    match (token) {
+        Keyword(word) => {
+            match (reservedHint(word)) {
+                Some(hint) => return hint
+                None => {}
+            }
+        }
+        _ => {}
+    }
+
+    return `unexpected ${what}: ${describe(token)}`
+}
+
 function Parser.expectIdentifier(mut self, description: string): Result[string, string] {
     return match (self.current()) {
         Identifier(name) => {
             self.advance()
             Ok(name)
         }
-        Keyword('interface') => Err(self.failure("'interface' is a reserved word: it cannot be a name"))
+        Keyword(word) if (word in reservedWords) => Err(self.failure(`'${word}' is a reserved word: it cannot be a name`))
         other => Err(self.failure(`expected ${description}, found ${describe(other)}`))
     }
 }
@@ -965,6 +997,10 @@ function Parser.typeDeclaration(mut self): Result[Node, string] {
 }
 
 function Parser.typeParameter(mut self): Result[TypeParam, string] {
+    immut moves = self.current() == Keyword('take')
+
+    if (moves) { self.advance() }
+
     immut name = self.expectIdentifier('type parameter name')?
     mut constraint: Option[string] = None
 
@@ -973,7 +1009,7 @@ function Parser.typeParameter(mut self): Result[TypeParam, string] {
         constraint = Some(self.expectIdentifier('constraint (equatable or orderable)')?)
     }
 
-    return Ok({ name: name, constraint: constraint })
+    return Ok({ name: name, constraint: constraint, take: moves })
 }
 
 // `[A, B: orderable]` after the name of a generic type or function.
@@ -1222,7 +1258,7 @@ function Parser.prefix(mut self): Result[Node, string] {
             self.expectSymbol(')', "')'")?
             Ok(inner)
         }
-        other => Err(self.failureBefore(`unexpected expression: ${describe(other)}`))
+        other => Err(self.failureBefore(unexpected('expression', other)))
     }
 }
 
@@ -1594,7 +1630,7 @@ function Parser.pattern(mut self): Result[Pattern, string] {
             self.advance()
             return Ok(Literal(self.node(BooleanLiteral(value))))
         }
-        other => return Err(self.failure(`unexpected pattern: ${describe(other)}`))
+        other => return Err(self.failure(unexpected('pattern', other)))
     }
 }
 
@@ -1880,9 +1916,11 @@ function typeParametersText(params: TypeParam[]): string {
     mut texts: string[] = []
 
     for param in params {
+        immut name = if (param.take) { `take ${param.name}` } else { param.name }
+
         match (param.constraint) {
-            Some(constraint) => texts.push(`${param.name}:${constraint}`)
-            None => texts.push(param.name)
+            Some(constraint) => texts.push(`${name}:${constraint}`)
+            None => texts.push(name)
         }
     }
 
