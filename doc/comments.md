@@ -2,7 +2,7 @@
 
 ## Single-line Comments
 
-Everything after `//` until the end of the line is a comment.
+Everything after `#` until the end of the line is a comment.
 
 ```koji
 # Single-line comment

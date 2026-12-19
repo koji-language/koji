@@ -19,6 +19,24 @@
 -   A field of an item of a list is set in place when the list and the item have one owner, without a call.
 -   A loop no longer drops again, at each round, the values that died before it.
 
+## 0.6.0 (preview)
+
+### Breaking changes
+
+-   Line comments now begin with `#` instead of `//`.
+-   Block comments (`/* ... */`) have been removed.
+-   `//` is now the root operator.
+
+### Added
+
+-   Root and compound root assignment operators (`//` and `//=`).
+-   `math.root` for computing roots and handling mathematical errors.
+
+### Changed
+
+-   The lexer, formatter, language server and syntax highlighting
+    now support the new comment syntax.
+
 ## 0.5.0 (preview)
 
 A preview of Koji whose generic code can own resources: a type parameter declared `[take T]`
