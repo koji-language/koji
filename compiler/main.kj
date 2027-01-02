@@ -22,7 +22,7 @@ import { format } from 'format.kj'
 import { initModule, addModule, updateModules } from 'packages.kj'
 
 # The version of Koji: of the language, its standard library and this compiler.
-immut version = '0.8.0'
+immut version = '0.9.0'
 
 immut usage = [
     `kojic ${version} - the Koji programming language (the compiler written in Koji)`,
@@ -33,6 +33,7 @@ immut usage = [
     '    kojic test [file.kj | dir]...     run the tests (`test` blocks) of files (default: .)',
     '    kojic fmt [file.kj | dir]...      write files in the style of Koji (default: .)',
     '        --check                       only list the files that are not, and fail if any',
+    '    kojic fmt -                       write the standard input in it, on the standard output',
     '    kojic lsp                         a language server for editors (on stdin and stdout)',
     '    kojic build <file.kj> [options]   compile a program to an executable',
     '        -o <output>                   the executable (default: the file name without .kj)',
@@ -981,8 +982,34 @@ function writeSource(name: string, text: string): Result[void, string] {
     }
 }
 
-# `kojic fmt [--check] [file.kj | dir]...`: the files written again in the style of Koji (see
-# compiler/format.kj), or, with --check, only listed when they are not in it.
+# The standard input in the style of Koji, on the standard output (`kojic fmt -`).
+function formatInput(check: boolean) {
+    mut source = ''
+
+    while (true) {
+        match (system.readInput(65536)) {
+            Some(text) => source += text
+            None => break
+        }
+    }
+
+    immut formatted = match (format(source)) {
+        Ok(text) => text
+        Err(message) => {
+            printError(`standard input: ${message}`)
+            system.exit(1)
+        }
+    }
+
+    if (check) { system.exit(if (formatted == source) { 0 } else { 1 }) }
+
+    system.writeOutput(formatted)
+    system.exit(0)
+}
+
+# `kojic fmt [--check] [file.kj | dir]... | -`: the files written again in the style of Koji (see
+# compiler/format.kj), or, with --check, only listed when they are not in it; `-`, the standard
+# input on the standard output.
 function formatCommand(given: string[]) {
     mut check = false
     mut targets: string[] = []
@@ -997,6 +1024,16 @@ function formatCommand(given: string[]) {
     }
 
     if (targets.length() == 0) { targets.push('.') }
+
+    # `kojic fmt -`: the text of editors and tools that hold it (the Compiler Explorer).
+    if ('-' in targets) {
+        if (targets.length() > 1) {
+            printError('fmt: - is the standard input, and the only file when it is given')
+            system.exit(1)
+        }
+
+        formatInput(check)
+    }
 
     mut files: string[] = []
 

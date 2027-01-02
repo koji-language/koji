@@ -11,12 +11,12 @@ The Koji compiler, `kojic`, is written in Koji and compiles programs to machine 
 A release has a package for each platform (`koji-<version>-<platform>.tar.gz`, a `.zip` for Windows): `kojic` and the runtime library next to it. Unpack it and add its directory to your `PATH`:
 
 ```sh
-tar -xzf koji-0.8.0-linux-x64.tar.gz
-export PATH=$PWD/koji-0.8.0-linux-x64:$PATH
+tar -xzf koji-0.9.0-linux-x64.tar.gz
+export PATH=$PWD/koji-0.9.0-linux-x64:$PATH
 kojic version
 ```
 
-On macOS, a downloaded executable is quarantined by the system: `xattr -d com.apple.quarantine koji-0.8.0-macos-arm64/kojic` lets it run (or build Koji from the repository, below).
+On macOS, a downloaded executable is quarantined by the system: `xattr -d com.apple.quarantine koji-0.9.0-macos-arm64/kojic` lets it run (or build Koji from the repository, below).
 
 ## Building
 
@@ -92,7 +92,7 @@ The message gives the file, the line and the column of the error and shows the l
 | `kojic check <file.kj>` | Only checks syntax and types |
 | `kojic build <file.kj> [-o <output>]` | Compiles a program to an executable |
 | `kojic test [file.kj \| directory]...` | Runs the tests of files, the `test` blocks (see [Testing](testing.md)) |
-| `kojic fmt [file.kj \| directory]...` | Writes files in the style of Koji ([Conventions](conventions.md)); with `--check`, only lists those that are not |
+| `kojic fmt [file.kj \| directory]...` | Writes files in the style of Koji ([Conventions](conventions.md)); with `--check`, only lists those that are not; `kojic fmt -` writes the standard input on the standard output, for editors and tools |
 | `kojic lsp` | The language server, for editors (on the standard input and output) |
 | `kojic help` | Shows the available commands |
 

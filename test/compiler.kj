@@ -814,6 +814,34 @@ test 'kojic_fmt_writes_the_style_of_koji' {
     assert(own.status == 0, own.stdout + own.stderr)
 }
 
+# `kojic fmt -`: the standard input on the standard output, in the style of Koji, as editors and
+# the Compiler Explorer give it; `--check -` only fails when it is not in it.
+test 'fmt_formats_the_input' {
+    mut command = compiler(['fmt', '-'], root)
+    command.input = 'print( 1+2 )'
+    immut done = finish(command)
+    assert(done.status == 0 and done.stdout == 'print(1 + 2)\n', done.stdout + done.stderr)
+
+    for given in ['print(1)\n', 'print( 1 )\n'] {
+        mut checked = compiler(['fmt', '--check', '-'], root)
+        checked.input = given
+        immut result = finish(checked)
+        immut wanted = if (given == 'print(1)\n') { 0 } else { 1 }
+        assert(result.status == wanted and result.stdout == '', `${given}: ${result.status}`)
+    }
+
+    # A text of more than one read (65536 bytes), a character of two bytes across the two.
+    mut long = compiler(['fmt', '-'], root)
+    long.input = `# ${'a' * 65533}é\nprint(2)\n`
+    immut read = finish(long)
+    assert(read.status == 0 and read.stdout == long.input, read.stderr)
+
+    mut broken = compiler(['fmt', '-'], root)
+    broken.input = 'function ('
+    immut failed = finish(broken)
+    assert(failed.status == 1 and failed.stdout == '' and 'standard input' in failed.stderr, failed.stderr)
+}
+
 # The code of Koji is in its own style: `kojic fmt --check` finds nothing to write again (but the
 # files of the tests of the lexer and the parser, which are wrong on purpose).
 test 'the_code_of_koji_is_in_its_style' {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (preview)
+
+### Added
+
+-   `kojic fmt -` writes the standard input on the standard output in the style of Koji (and `kojic fmt --check -` only fails when it is not in it), for editors and tools that hold the text, as the Compiler Explorer does.
+
 ## 0.8.0 (preview)
 
 ### Added
